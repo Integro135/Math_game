@@ -20,9 +20,11 @@ window.EXERCISES.types.bagel_cost=(()=>{
   // {2,3,4,6,7,8} (totals 10/15/20/30/35/40 — max sum raised +10 to 40). We ask
   // UP TO 8 and deliberately SKIP 5 — "how much do 5 bagels cost" is confusing
   // because the count (5) equals the per-bagel price (₪5).
-  function makePool(){
+  // אַלּוּפָה 2 (mulc2, `hard`): 6..12 bagels (still skipping nothing but 5) — totals
+  // ₪30..₪60, so the count-by-fives runs past 40.
+  function makePool(hard){
     const sh=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
-    return sh([2,3,4,6,7,8]).slice(0,3).map(n=>({t:TBC,a:n,b:PRICE}));
+    return sh(hard?[6,7,8,9,10,11,12]:[2,3,4,6,7,8]).slice(0,3).map(n=>({t:TBC,a:n,b:PRICE}));
   }
 
   // the real silver ₪5 coin (tcCoinSVG is global, defined by coins.ex.js — loaded
@@ -195,9 +197,9 @@ window.EXERCISES.types.bagel_cost=(()=>{
 
   return{
     t:TBC,
-    modes:['sup','mulc'],   // Superman + אַלּוּפָה (basic multiplication in shekels)
+    modes:['sup','mulc','mulc2'],   // Superman + אַלּוּפָה (basic multiplication in shekels) + אַלּוּפָה 2 (more bagels)
     aidsReveal:'always',   // no number-line aid — the coin tray is the manipulative
-    make(mode){return (mode==='sup'||mode==='mulc')?makePool():[];},
+    make(mode){return (mode==='sup'||mode==='mulc')?makePool():mode==='mulc2'?makePool(true):[];},
     mount,
   };
 })();

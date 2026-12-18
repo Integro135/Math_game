@@ -37,8 +37,10 @@ window.EXERCISES.types.balance=(()=>{
   const rnd=(lo,hi)=>lo+((Math.random()*(hi-lo+1))|0);
 
   // TBE: two DIFFERENT known numbers 10..19, 1..5 apart (the workbook's 15/12, 14/16)
-  function makeFill(pos){
-    let a,b;do{a=rnd(10,19);b=rnd(10,19);}while(a===b||Math.abs(a-b)>5);
+  // (lo/hi/gap widen it for אַלּוּפָה 2: 20..49, up to 9 apart — __ + 37 = 43 + __)
+  function makeFill(pos,lo,hi,gap){
+    lo=lo||10;hi=hi||19;gap=gap||5;
+    let a,b;do{a=rnd(lo,hi);b=rnd(lo,hi);}while(a===b||Math.abs(a-b)>gap);
     return{t:TBE,a,b,pos:pos||(Math.random()<.5?'front':'back')};
   }
   // TSB: a<b<c<d with a+d = b+c, so the gaps run g · h · g (b=a+g, c=b+h, d=c+g).
@@ -46,12 +48,13 @@ window.EXERCISES.types.balance=(()=>{
   // away at a glance — the numbers must be UNEVEN so she has to try combinations
   // (the user's example: 8, 7, 15, 0 → 8+7 = 15+0). At least one gap of 3+, and a
   // 0 in about a third of the cards. d ≤ maxV, pan sum a+d ≤ maxS.
-  function makeScale(maxV,maxS){
-    const zero=Math.random()<0.33;               // decided ONCE — a 0-start fits more often, so a per-try coin would favour it
+  function makeScale(maxV,maxS,minS){
+    minS=minS||0;                                 // אַלּוּפָה 2 passes a floor (pan sum above אַלּוּפָה's 20) and then never starts at 0
+    const zero=!minS&&Math.random()<0.33;               // decided ONCE — a 0-start fits more often, so a per-try coin would favour it
     for(;;){
       const a=zero?0:rnd(1,maxV-4),g=rnd(1,8),h=rnd(1,8);
       const b=a+g,c=b+h,d=c+g;
-      if(h!==g&&Math.max(g,h)>=3&&d<=maxV&&a+d<=maxS)return{t:TSB,nums:[a,b,c,d],order:showOrder(),a:a+d};
+      if(h!==g&&Math.max(g,h)>=3&&d<=maxV&&a+d<=maxS&&a+d>=minS)return{t:TSB,nums:[a,b,c,d],order:showOrder(),a:a+d};
     }
   }
   // TSB for the BRIDGE games: every pan is a CROSSING of ten — the two numbers on
@@ -371,11 +374,13 @@ window.EXERCISES.types.balance=(()=>{
 
   return{
     t:[TBE,TSB],
-    modes:['bal','mx','mulc','br','b20'],
+    modes:['bal','mx','mulc','mulc2','br','b20'],
     aidsReveal:'always',            // no HOST aid — the scale is the module's own aid
     make(mode){
       if(mode==='mx')return[nextKind()?makeScale(15,18):makeFill()];
       if(mode==='mulc')return sh([makeFill(),makeScale(18,20)]);
+      // אַלּוּפָה 2: bigger known numbers (20..49, up to 9 apart) and a scale whose numbers reach 30 (pans up to 38)
+      if(mode==='mulc2')return sh([makeFill(null,20,49,9),makeScale(30,38,22)]);
       if(mode==='br'||mode==='b20')return[makeBridgeScale(mode),makeBridgeScale(mode)];   // woven into the bridge sets (problems.js)
       if(mode==='bal')return[makeFill('front'),makeScale(18,20),makeFill('back'),makeScale(18,20),makeFill(),makeScale(15,18)];
       return[];

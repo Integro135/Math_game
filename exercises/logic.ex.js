@@ -633,14 +633,17 @@ window.EXERCISES.types.logic=(()=>{
   function makePuzzleCard(){const k=PUZZLE_KINDS[_pc%PUZZLE_KINDS.length];_pc++;return makeOne(k,_next(k));}
   // אַלּוּפָה: its LAST logic slot (the 14th question) is a puzzle — the puzzles
   // REPLACE one quick-choice card there. Superman keeps two quick-choice cards.
+  // אַלּוּפָה 2 (mulc2) gets EXACTLY אַלּוּפָה's logic cards — the same kinds at the same
+  // level (user, 2026-12: the sharing puzzle "יוסי רוצה 2 יותר מאיתי…" must NOT get harder)
   function makeWeave(mode){
     const out=[];
-    const quick=mode==='mulc'?LOGIC_PER_GAME-1:LOGIC_PER_GAME;
+    const champ=mode==='mulc'||mode==='mulc2';
+    const quick=champ?LOGIC_PER_GAME-1:LOGIC_PER_GAME;
     for(let i=0;i<quick;i++){
       const k=WEAVE_KINDS[_kc%WEAVE_KINDS.length];_kc++;
       out.push(makeOne(k,_next(k)));
     }
-    if(mode==='mulc')out.push(makePuzzleCard());
+    if(champ)out.push(makePuzzleCard());
     return out;
   }
   function makePool(){
@@ -1050,11 +1053,11 @@ window.EXERCISES.types.logic=(()=>{
 
   return{
     t:TLG,
-    modes:['logic','sup','mulc','mx','br','b20'],
+    modes:['logic','sup','mulc','mulc2','mx','br','b20'],
     aidsReveal:'always',
     // Queen (mx) + the bridges (br/b20): ONE puzzle card per game (problems.js
     // puts it on top of the deck)
-    make(mode){return mode==='logic'?makePool():(mode==='mx'||mode==='br'||mode==='b20')?[makePuzzleCard()]:(mode==='sup'||mode==='mulc')?makeWeave(mode):[];},
+    make(mode){return mode==='logic'?makePool():(mode==='mx'||mode==='br'||mode==='b20')?[makePuzzleCard()]:(mode==='sup'||mode==='mulc'||mode==='mulc2')?makeWeave(mode):[];},
     _resetRotation(){Object.keys(_rot).forEach(k=>delete _rot[k]);_kc=0;_pc=0;},   // test hook
     _weaveKinds:WEAVE_KINDS,
     _banks:{who:WHO,odd:ODD,ord:ORD,pat:PAT,rule:RULE,ana:ANA,then:THEN},_mix:MIX,           // test hooks

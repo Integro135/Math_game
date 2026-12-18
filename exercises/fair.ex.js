@@ -42,9 +42,12 @@ window.EXERCISES.types.fair=(()=>{
     while(c.some(v=>v<1||v>2*m)||Math.max(...c)-Math.min(...c)<2);
     return{t:TFR,k,start:c,a:m,item:it.e,itemName:it.name,names:sh(NAMES.slice()).slice(0,k)};
   }
-  function makePool(cnt){
+  // אַלּוּפָה 2 (mulc2, `hard`): a bigger fair share — 2 plates of 6..8 each, 3 plates of 4..5
+  function makePool(cnt,hard){
     const its=sh(ITEMS.slice()),out=[];
-    for(let i=0;i<cnt;i++){const k=i%2?3:2;out.push(makeOne(k,k===2?rnd(3,6):rnd(2,4),its[i%its.length]));}
+    for(let i=0;i<cnt;i++){const k=i%2?3:2;
+      const m=hard?(k===2?rnd(6,8):rnd(4,5)):(k===2?rnd(3,6):rnd(2,4));
+      out.push(makeOne(k,m,its[i%its.length]));}
     return sh(out);
   }
 
@@ -199,9 +202,9 @@ window.EXERCISES.types.fair=(()=>{
 
   return{
     t:TFR,
-    modes:['fair','mx','mulc'],
+    modes:['fair','mx','mulc','mulc2'],
     aidsReveal:'always',            // no host aid — count badges appear after a mistake
-    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='fair'?makePool(6):[];},
+    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='mulc2'?makePool(2,true):mode==='fair'?makePool(6):[];},
     mount,
   };
 })();

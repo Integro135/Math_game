@@ -142,7 +142,7 @@ window.EXERCISES.types.half=(()=>{
     let names=(p.names&&p.names.slice())||NAMES.slice();
     while(names.length<k)names.push(NAMES[names.length%NAMES.length]);
     names=names.slice(0,k);
-    const fracWord=k===2?'חֵצִי':k===3?'שְׁלִישׁ':'חֵלֶק';   // half / a third
+    const fracWord=k===2?'חֵצִי':k===3?'שְׁלִישׁ':k===4?'רֶבַע':'חֵלֶק';   // half / a third / a quarter
     const uid=++_uid;
     let done=false;
     const timers=[];const later=(fn,ms)=>{timers.push(setTimeout(fn,ms));};
@@ -251,13 +251,19 @@ window.EXERCISES.types.half=(()=>{
 
   return{
     t:THF,
-    modes:['hlf','mx','mulc'],
+    modes:['hlf','mx','mulc','mulc2'],
     aidsReveal:'always',            // no number line — the split-into-groups picture IS the aid
     make(mode){
       // ÷2 uses even totals 8..16; ÷3 uses the multiples of three 6..15. mulc gets
       // a guaranteed MIX (3 of each), the 'hlf' tester gets a larger mix.
       const two=[8,10,12,14,16].map(n=>({n,k:2}));
       const three=[6,9,12,15].map(n=>({n,k:3}));
+      // אַלּוּפָה 2 (mulc2): bigger totals — ÷2 of 14..20, ÷3 of 12..18 — and a NEW
+      // FOUR-way share (÷4 of 12 / 16: a quarter each), two cards of each
+      if(mode==='mulc2'){
+        const two2=[14,16,18,20].map(n=>({n,k:2})),three2=[12,15,18].map(n=>({n,k:3})),four2=[12,16].map(n=>({n,k:4}));
+        return makePool(sh(two2).slice(0,2).concat(sh(three2).slice(0,2),four2));
+      }
       return mode==='mulc'?makePool(sh(two).slice(0,3).concat(sh(three).slice(0,3)))
             :mode==='hlf'?makePool(sh(two).slice(0,4).concat(sh(three).slice(0,4)))
             :mode==='mx'?makePool(sh(two.concat(three)).slice(0,1))   // Queen: one card, when the division turn is this kind's

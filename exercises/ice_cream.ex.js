@@ -34,7 +34,13 @@ window.EXERCISES.types.ice_cream=(()=>{
   // a session shows ONE problem of EACH price (₪2, ₪5, ₪10) with a random
   // budget from its range — the same coin ranges as coin_mul, so she meets
   // ÷2, ÷5 AND ÷10 every time. The price rides in `b` (core.js num2).
-  function makePool(){
+  function makePool(hard){
+    // אַלּוּפָה 2 (mulc2): bigger budgets — always 6..12 ice creams
+    if(hard)return sh([
+      {t:TIC,a:pick([14,16,18,20,22,24]),    b:2, name:pick(NAMES)},  // 7..12 ice creams of ₪2
+      {t:TIC,a:pick([30,35,40,45,50,55,60]), b:5, name:pick(NAMES)},  // 6..12 ice creams of ₪5
+      {t:TIC,a:pick([60,70,80,90,100]),      b:10,name:pick(NAMES)},  // 6..10 ice creams of ₪10
+    ]);
     return sh([
       {t:TIC,a:pick([4,6,8,10,12,14,16,18,20]), b:2, name:pick(NAMES)},  // 2..10 ice creams of ₪2
       {t:TIC,a:pick([10,15,20,25,30,35]),       b:5, name:pick(NAMES)},  // 2..7  ice creams of ₪5
@@ -224,9 +230,9 @@ window.EXERCISES.types.ice_cream=(()=>{
 
   return{
     t:TIC,
-    modes:['ice','mx','mulc'],   // אַלּוּפָה, Queen's division turn + the internal tester handle
+    modes:['ice','mx','mulc','mulc2'],   // אַלּוּפָה (+ אַלּוּפָה 2: bigger budgets), Queen's division turn + the internal tester handle
     aidsReveal:'always',    // no number-line aid — the shop tray is the manipulative
-    make(mode){return (mode==='ice'||mode==='mulc')?makePool():mode==='mx'?sh(makePool()).slice(0,1):[];},
+    make(mode){return (mode==='ice'||mode==='mulc')?makePool():mode==='mulc2'?makePool(true):mode==='mx'?sh(makePool()).slice(0,1):[];},
     mount,
   };
 })();

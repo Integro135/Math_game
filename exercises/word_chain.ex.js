@@ -29,8 +29,11 @@ window.EXERCISES.types.word_chain=(()=>{
      m = the ־ָה form (MASCULINE nouns) · f = the short form (FEMININE nouns);
      2 is the construct שְׁנֵי/שְׁתֵּי (every operand sits before its noun). */
   const WORDS={
-    m:{2:'שְׁנֵי',3:'שְׁלֹשָׁה',4:'אַרְבָּעָה',5:'חֲמִשָּׁה',6:'שִׁשָּׁה',7:'שִׁבְעָה',8:'שְׁמוֹנָה',9:'תִּשְׁעָה',10:'עֲשָׂרָה'},
-    f:{2:'שְׁתֵּי',3:'שָׁלֹשׁ',4:'אַרְבַּע',5:'חָמֵשׁ',6:'שֵׁשׁ',7:'שֶׁבַע',8:'שְׁמוֹנֶה',9:'תֵּשַׁע',10:'עֶשֶׂר'},
+    m:{2:'שְׁנֵי',3:'שְׁלֹשָׁה',4:'אַרְבָּעָה',5:'חֲמִשָּׁה',6:'שִׁשָּׁה',7:'שִׁבְעָה',8:'שְׁמוֹנָה',9:'תִּשְׁעָה',10:'עֲשָׂרָה',
+       // 11..15 — the bigger starting numbers of אַלּוּפָה 2's chains
+       11:'אַחַד עָשָׂר',12:'שְׁנֵים עָשָׂר',13:'שְׁלֹשָׁה עָשָׂר',14:'אַרְבָּעָה עָשָׂר',15:'חֲמִשָּׁה עָשָׂר'},
+    f:{2:'שְׁתֵּי',3:'שָׁלֹשׁ',4:'אַרְבַּע',5:'חָמֵשׁ',6:'שֵׁשׁ',7:'שֶׁבַע',8:'שְׁמוֹנֶה',9:'תֵּשַׁע',10:'עֶשֶׂר',
+       11:'אַחַת עֶשְׂרֵה',12:'שְׁתֵּים עֶשְׂרֵה',13:'שְׁלֹשׁ עֶשְׂרֵה',14:'אַרְבַּע עֶשְׂרֵה',15:'חֲמֵשׁ עֶשְׂרֵה'},
   };
   // the spelled numeral: highlighted + UNDERLINED, agreeing with the noun's gender g.
   // data-n / data-emoji drive the tap/hover tooltip (that many object emojis).
@@ -58,27 +61,38 @@ window.EXERCISES.types.word_chain=(()=>{
   // the chain result, computed LEFT-TO-RIGHT
   function chain(a,b,c,ops){const r=ops[0]==='add'?a+b:a-b;return ops[1]==='add'?r+c:r-c;}
   // every step + the final result must stay in 0..12; operands ≥ 2
-  function valid(a,b,c,ops){
+  // `max` = the ceiling of every step (12; אַלּוּפָה 2 → 20)
+  function valid(a,b,c,ops,max){
+    max=max||12;
     if(a<2||b<2||c<2)return false;
     const r1=ops[0]==='add'?a+b:a-b;
-    if(r1<0||r1>12)return false;
+    if(r1<0||r1>max)return false;
     const r2=ops[1]==='add'?r1+c:r1-c;
-    return r2>=0&&r2<=12;
+    return r2>=0&&r2<=max;
   }
-  function makeOne(tpl){
+  // `hard` (אַלּוּפָה 2): the chain runs up to 20 and really LEAVES the easy range —
+  // the start is 6..15, the steps 3..9, and the start or a running total is ≥ 13
+  // (14 − 6 + 9, 8 + 7 + 5, 15 − 7 − 4 …)
+  function makeOne(tpl,hard){
     let a=2,b=2,c=2,guard=0;
-    do{a=irnd(2,10);b=irnd(2,8);c=irnd(2,8);}while(!valid(a,b,c,tpl.ops)&&guard++<300);
-    if(!valid(a,b,c,tpl.ops)){a=2;b=2;c=tpl.ops[1]==='sub'?(tpl.ops[0]==='sub'?2:4):2;}  // safe fallback
+    if(hard){
+      const big=()=>{const r1=tpl.ops[0]==='add'?a+b:a-b,r2=tpl.ops[1]==='add'?r1+c:r1-c;return Math.max(a,r1,r2)>=13;};
+      do{a=irnd(6,15);b=irnd(3,9);c=irnd(3,9);}while(!(valid(a,b,c,tpl.ops,20)&&big())&&guard++<600);
+      if(!(valid(a,b,c,tpl.ops,20)&&big())){a=14;b=3;c=3;}   // safe for every ops pattern (14±3±3 stays in 8..20)
+    }else{
+      do{a=irnd(2,10);b=irnd(2,8);c=irnd(2,8);}while(!valid(a,b,c,tpl.ops)&&guard++<300);
+      if(!valid(a,b,c,tpl.ops)){a=2;b=2;c=tpl.ops[1]==='sub'?(tpl.ops[0]==='sub'?2:4):2;}  // safe fallback
+    }
     return {t:TWC,a,b,c,ops:tpl.ops.slice(),story:tpl.t(N(a,tpl.g,tpl.e),N(b,tpl.g,tpl.e),N(c,tpl.g,tpl.e))};
   }
   /* a de-duplicated batch, rotating through the templates (so ops patterns vary) */
-  function makePool(n){
+  function makePool(n,hard){
     n=n||4;
     const out=[],seen={};let guard=0;
     const order=sh(TPL.map((_,i)=>i));
     while(out.length<n&&guard++<300){
       const tpl=TPL[order[out.length%order.length]];
-      const p=makeOne(tpl);
+      const p=makeOne(tpl,hard);
       const key=p.ops.join()+'|'+p.a+'_'+p.b+'_'+p.c;
       if(seen[key])continue;
       seen[key]=1;out.push(p);
@@ -319,9 +333,9 @@ window.EXERCISES.types.word_chain=(()=>{
 
   return{
     t:TWC,
-    modes:['wc','mulc'],       // 'wc' = internal handle (tester / direct setMode); mixed into אַלּוּפָה
+    modes:['wc','mulc','mulc2'],   // 'wc' = internal handle (tester / direct setMode); mixed into אַלּוּפָה + אַלּוּפָה 2 (chains up to 20)
     aidsReveal:'always',       // no number-line aid — the story reveals its own DIGIT chain on a mistake
-    make(mode){ return mode==='wc'?makePool(8):mode==='mulc'?makePool(3):[]; },
+    make(mode){ return mode==='wc'?makePool(8):mode==='mulc'?makePool(3):mode==='mulc2'?makePool(3,true):[]; },
     mount,
   };
 })();

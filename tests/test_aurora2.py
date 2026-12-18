@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from helpers import TIMEOUT
 
-ICE = Path(r"c:\Code\subtraction_game\backgrounds\aurora2.html").as_uri()
+ICE = (Path(__file__).resolve().parent.parent / "backgrounds" / "aurora2.html").as_uri()
 
 
 def _open(page):

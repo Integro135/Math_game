@@ -53,7 +53,7 @@ window.EXERCISES.types.column_sub=(()=>{
   // operands are now two-digit and the minuend reaches up to 98 (e.g. 87−23
   // no-borrow, 82−37 with borrow) — the ceiling was raised to "up to 99" as the
   // child progressed (was 11–39).
-  function makeSup(){
+  function makeSup(nNo,nBorrow){
     const ri=(lo,hi)=>lo+(Math.random()*(hi-lo+1)|0);
     const out=[],seen=new Set();
     const add=(borrow)=>{
@@ -67,8 +67,9 @@ window.EXERCISES.types.column_sub=(()=>{
         seen.add(key);out.push({t:TCS,a,b});return;
       }
     };
-    for(let i=0;i<3;i++)add(false);   // 3 NO-borrow (top units > bottom units)
-    for(let i=0;i<3;i++)add(true);    // 3 WITH borrow  (top units < bottom units)
+    // (nNo / nBorrow default to 3 + 3; אַלּוּפָה 2 asks for 0 + 5 — every one borrows)
+    for(let i=0;i<(nNo==null?3:nNo);i++)add(false);          // NO-borrow (top units > bottom units)
+    for(let i=0;i<(nBorrow==null?3:nBorrow);i++)add(true);   // WITH borrow  (top units < bottom units)
     for(let i=out.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
@@ -654,16 +655,18 @@ window.EXERCISES.types.column_sub=(()=>{
   function makeStaged(arr){arr.forEach(p=>{p.staged=true;});return arr;}
   // אַלּוּפָה (mulc): the two-digit borrow subtractions, staged; 5 for the mixed set.
   function makeMulc(){return makeStaged(makeSup()).slice(0,5);}   // 3 no-borrow + 3 with-borrow, up to 98
+  // אַלּוּפָה 2 (mulc2): the same staged flow, but EVERY subtraction borrows (פְּרִיטָה)
+  function makeMulc2(){return makeStaged(makeSup(0,5));}
 
   return{
     t:TCS,
-    modes:['mx','sup','mulc'],
+    modes:['mx','sup','mulc','mulc2'],
     // Queen (mx) keeps the number line shown from the start. Superman (sup) AND
     // אַלּוּפָה (mulc) both run the GRADED horizontal-first flow, so both use
     // 'always' (NO try-first lock) — the staged flow controls the line itself
     // (api.showNL on the 2nd mistake) and loadProblem starts it hidden per `staged`.
-    aidsReveal:{mx:'always',sup:'always',mulc:'always'},
-    make(mode){return mode==='mx'?makeNoBorrow(2):mode==='sup'?makeStaged(makeSup()):mode==='mulc'?makeMulc():[];},
+    aidsReveal:{mx:'always',sup:'always',mulc:'always',mulc2:'always'},
+    make(mode){return mode==='mx'?makeNoBorrow(2):mode==='sup'?makeStaged(makeSup()):mode==='mulc'?makeMulc():mode==='mulc2'?makeMulc2():[];},
     mount,
   };
 })();

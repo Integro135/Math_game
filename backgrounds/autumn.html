@@ -8,8 +8,10 @@
      Thin development harness for the AUTUMN background module. The scene
      lives in autumn.bg.js — the SAME file the game loads (single source of
      truth). The buttons poke window._aut: the hour keys, Pause / Fast ×20,
-     Rain (a shower now), Gust (a burst of leaves from a tree), Storks (a
-     skein), Hedgehog (it comes out), Restart.
+     Rain (a shower now), Rainbow (a shower's end — the bow), Gust (a burst of leaves
+     from a tree — a bare one dresses itself), Storks (a skein), Hedgehog
+     (it comes out), Owl (a hoot by night, a peek by day), Star (a shooting
+     star — look at Night), Restart.
      ─────────────────────────────────────────────────────────────────────── -->
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -42,9 +44,12 @@
   <button id="pause">Pause</button>
   <button id="fast">Fast</button>
   <button id="rain">Rain</button>
+  <button id="rainbow">Rainbow</button>
   <button id="gust">Gust</button>
   <button id="storks">Storks</button>
   <button id="hog">Hedgehog</button>
+  <button id="owl">Owl</button>
+  <button id="star">Star</button>
   <button id="restart">Restart</button>
 </div>
 <script src="autumn.bg.js"></script>
@@ -58,6 +63,9 @@ document.getElementById('rain').onclick = e => { e.stopPropagation(); window._au
 document.getElementById('gust').onclick = e => { e.stopPropagation(); window._aut.gust(); };
 document.getElementById('storks').onclick = e => { e.stopPropagation(); window._aut.skein(); };
 document.getElementById('hog').onclick = e => { e.stopPropagation(); window._aut.hogStart(); };
+document.getElementById('rainbow').onclick = e => { e.stopPropagation(); window._aut.rainAt(0.6, 'fade'); };   // the end of a shower: the bow rises in ~2 s and stands ~10 s
+document.getElementById('owl').onclick = e => { e.stopPropagation(); window._aut.owlTap(); };
+document.getElementById('star').onclick = e => { e.stopPropagation(); window._aut.shoot(); };
 document.getElementById('restart').addEventListener('click', e => { e.stopPropagation(); start(); });
 setInterval(() => {
   if (!window._aut) return;

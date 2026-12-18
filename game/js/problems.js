@@ -268,34 +268,39 @@ function makePool(m){
   // אַלּוּפָה — the multiplication-champion game MIXED with polygon-PERIMETER
   // (sum of sides) and GRADED column-subtraction (horizontal-first, staged
   // penalties), shuffled then capped to 20 (coverage-preserving).
-  if(m==='mulc'){
+  // אַלּוּפָה 2 ('mulc2', the 2026-12 request) is the SAME recipe one step harder: every
+  // module's make('mulc2') returns its harder cards (two-digit __+__+__ targets, bigger
+  // perimeters, × word problems, un-vowelled word_match …); the deck shape, the
+  // reading cadence and the logic slots are identical, and its type rotation keeps
+  // its own cursor (typeCursor_mulc2).
+  if(m==='mulc'||m==='mulc2'){
     // READING cards get ONE PER 4 EXERCISES (like Superman, see _readingCards):
     // cap the arithmetic base 5 short (coverage-preserving — every arithmetic
     // type keeps ≥1, so none is missed), pin TMK at slot 0, then SPLICE (insert,
     // never overwrite) a reading card at every 4th slot (positions 4/8/12/16/20).
     const rd=_readingCards(m), lg=EX('logic')?EX('logic').make(m):[];
     const pool=_fitTypes(shuffle([
-      ...(EX('mult_champ')?EX('mult_champ').make('mulc'):[]),
-      ...(EX('perimeter')?EX('perimeter').make('mulc'):[]),
-      ...(EX('column_sub')?EX('column_sub').make('mulc'):[]),
-      ...(EX('column_add')?EX('column_add').make('mulc'):[]),  // חיבור בטור — horizontal-first graded flow
-      ...(EX('compare')?EX('compare').make('mulc'):[]),
-      ...(EX('word_prob')?EX('word_prob').make('mulc'):[]),   // בעיות מילוליות עד 10
-      ...(EX('word_chain')?EX('word_chain').make('mulc'):[]), // בעיות שרשרת (קיבל 2, קיבל עוד 2, נתן 4) — תוצאה עד 12
-      ...(EX('triple_sum')?EX('triple_sum').make('mulc'):[]), // __+__+__ = 20 (בלי 0/10)
-      ...(EX('half')?EX('half').make('mulc'):[]),             // כמה זה חצי — חלוקה שווה ל-2 (ראשית החילוק)
-      ...(EX('plates')?EX('plates').make('mulc'):[]),         // צלחות — קבוצות שוות → סך הכל (סיפור הכפל)
-      ...(EX('coin_mul')?EX('coin_mul').make('mulc'):[]),     // כמה מטבעות (₪2/₪5/₪10) נכנסים ב-X — ראשית הכפל (מסופרמן)
-      ...(EX('bagel_cost')?EX('bagel_cost').make('mulc'):[]), // כמה עולים X בייגלה (×₪5) — ראשית הכפל בשקלים (מסופרמן)
-      ...(EX('ice_cream')?EX('ice_cream').make('mulc'):[]),   // חנות הגלידה — יש לה ₪X, כל גלידה ₪2/5/10; כמה אפשר לקנות (חילוק כ"כמה קבוצות")
-      ...(EX('balance')?EX('balance').make('mulc'):[]),       // מאזניים — __+15=12+__ וארבעה מספרים על שתי כפות (שוויון כאיזון)
-      ...(EX('deal')?EX('deal').make('mulc'):[]),             // חלוקה בתורות — אחת לכל אחת עד שנגמר
-      ...(EX('pack')?EX('pack').make('mulc'):[]),             // אריזה — כמה קופסאות צריכים
-      ...(EX('fair')?EX('fair').make('mulc'):[]),             // זה הוגן? — מעבירים עד שלכולן אותו מספר
-      ...(EX('can_share')?EX('can_share').make('mulc'):[]),   // אפשר לחלק? — כן/לא, עם השארית
-      ...(EX('mult_unknown')?EX('mult_unknown').make('mulc'):[]), // כפל בנעלם — 3×□=9; ישר קפיצות-של-a גלוי מההתחלה
-      ...(EX('num_range')?EX('num_range').make('mulc'):[]),   // 🎯 אילו מספרים בין 65 ל-75? — מסמנים את כל המספרים שבטווח
-    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,'mulc',{},[TMK,TTS,TRG]);   // 10 math slots: ×, __+__+__ and the range card every game, the other 18 types take turns in the remaining 7
+      ...(EX('mult_champ')?EX('mult_champ').make(m):[]),
+      ...(EX('perimeter')?EX('perimeter').make(m):[]),
+      ...(EX('column_sub')?EX('column_sub').make(m):[]),
+      ...(EX('column_add')?EX('column_add').make(m):[]),  // חיבור בטור — horizontal-first graded flow
+      ...(EX('compare')?EX('compare').make(m):[]),
+      ...(EX('word_prob')?EX('word_prob').make(m):[]),   // בעיות מילוליות עד 10
+      ...(EX('word_chain')?EX('word_chain').make(m):[]), // בעיות שרשרת (קיבל 2, קיבל עוד 2, נתן 4) — תוצאה עד 12
+      ...(EX('triple_sum')?EX('triple_sum').make(m):[]), // __+__+__ = 20 (בלי 0/10)
+      ...(EX('half')?EX('half').make(m):[]),             // כמה זה חצי — חלוקה שווה ל-2 (ראשית החילוק)
+      ...(EX('plates')?EX('plates').make(m):[]),         // צלחות — קבוצות שוות → סך הכל (סיפור הכפל)
+      ...(EX('coin_mul')?EX('coin_mul').make(m):[]),     // כמה מטבעות (₪2/₪5/₪10) נכנסים ב-X — ראשית הכפל (מסופרמן)
+      ...(EX('bagel_cost')?EX('bagel_cost').make(m):[]), // כמה עולים X בייגלה (×₪5) — ראשית הכפל בשקלים (מסופרמן)
+      ...(EX('ice_cream')?EX('ice_cream').make(m):[]),   // חנות הגלידה — יש לה ₪X, כל גלידה ₪2/5/10; כמה אפשר לקנות (חילוק כ"כמה קבוצות")
+      ...(EX('balance')?EX('balance').make(m):[]),       // מאזניים — __+15=12+__ וארבעה מספרים על שתי כפות (שוויון כאיזון)
+      ...(EX('deal')?EX('deal').make(m):[]),             // חלוקה בתורות — אחת לכל אחת עד שנגמר
+      ...(EX('pack')?EX('pack').make(m):[]),             // אריזה — כמה קופסאות צריכים
+      ...(EX('fair')?EX('fair').make(m):[]),             // זה הוגן? — מעבירים עד שלכולן אותו מספר
+      ...(EX('can_share')?EX('can_share').make(m):[]),   // אפשר לחלק? — כן/לא, עם השארית
+      ...(EX('mult_unknown')?EX('mult_unknown').make(m):[]), // כפל בנעלם — 3×□=9; ישר קפיצות-של-a גלוי מההתחלה
+      ...(EX('num_range')?EX('num_range').make(m):[]),   // 🎯 אילו מספרים בין 65 ל-75? — מסמנים את כל המספרים שבטווח
+    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,m,{},[TMK,TTS,TRG]);   // 10 math slots: ×, __+__+__ and the range card every game, the other 18 types take turns in the remaining 7
     // the אַלּוּפָה game OPENS on its flagship multiplication card (TMK): keep a
     // mult_champ problem at slot 0 (the rest — perimeter / column-sub / compare /
     // word-problems — stay mixed through the deck).
@@ -597,4 +602,4 @@ function makeBridge20Pool(){
   return set;
 }
 
-function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='mulc'?20:mode||5;}
+function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='mulc'?20:mode==='mulc2'?25:mode||5;}

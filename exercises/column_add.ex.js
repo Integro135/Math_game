@@ -506,18 +506,24 @@ window.EXERCISES.types.column_add=(()=>{
     out.forEach(p=>{p.staged=true;});
     return out;
   }
+  // אַלּוּפָה 2 (mulc2): the same staged flow, but EVERY addition carries (units ≥ 10)
+  function makeMulc2(){
+    const out=makePool(5,0);
+    out.forEach(p=>{p.staged=true;});
+    return out;
+  }
 
   return{
     t:TCA,
-    modes:['sup','mulc'],
+    modes:['sup','mulc','mulc2'],
     // Superman: try-first — the number line stays HIDDEN until the first mistake
     // (then it's revealed and scoring drops to partial via _tfPts). אַלּוּפָה
     // (mulc): 'always' means NO try-first lock — the staged flow controls the line
     // itself (api.showNL on the 2nd mistake), and loadProblem starts it hidden.
-    aidsReveal:{sup:'afterMistake',mulc:'always'},
+    aidsReveal:{sup:'afterMistake',mulc:'always',mulc2:'always'},
     // Superman weaves in an EQUAL share of each exercise type, so column
     // addition contributes just 3 (2 with a carry, 1 without). אַלּוּפָה: 5 staged.
-    make(mode){return mode==='sup'?makePool(2,1):mode==='mulc'?makeMulc():[];},
+    make(mode){return mode==='sup'?makePool(2,1):mode==='mulc'?makeMulc():mode==='mulc2'?makeMulc2():[];},
     mount,
   };
 })();

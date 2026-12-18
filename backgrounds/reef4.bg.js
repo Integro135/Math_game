@@ -18,6 +18,18 @@
        baked fans cross-fading; the hour is one gradient over the frame
      · quality tiers (Q 2/1/0) drop passes first; only the lowest halves the rate
 
+   THE REEF IS TWO PLACES (makeWorld): world 'a', the coral garden, and world
+   'b', the canyon — other coral, other water, creatures of its own (rigs:
+   reef_rigs/painted2.js). Each stands as the other's FAR REEF: its real reef
+   layer and plants, small and in one tone, out in the blue of the channel. A
+   tap on that far reef (and on nothing that answers taps itself) is a JOURNEY
+   (travel): ~2.3 s composed live from the two worlds' own layers — the world
+   we leave shrinks to its silhouette, the far one grows and takes its colours,
+   haze and a rush of bubbles close over the middle. The world left behind is
+   parked (clock, cast and books as they were) and wakes when we come back.
+   Only the world we start in is baked at init; the other is made in 5 ms idle
+   slices long before anyone can go there.
+
    Parts, in order: helpers and textures · rigs loader · shapes and the hour ·
    the stage, the layout, the water · rock · corals · swaying things · far reef
    and sand · the composition · the floor · baking and the living light · sway
@@ -113,7 +125,7 @@
 
   // ── the hero rigs: the savanna kit first (shared helpers), then reef_rigs/ —
   //    each loaded once and shared across re-inits
-  const RIG_FILES = [['SavKit', 'savanna_rigs/kit.js'], ['TurtleRig', 'reef_rigs/painted.js'], ['JellyRig', 'reef_rigs/jelly.js']];     // painted.js holds seven creatures
+  const RIG_FILES = [['SavKit', 'savanna_rigs/kit.js'], ['TurtleRig', 'reef_rigs/painted.js'], ['JellyRig', 'reef_rigs/jelly.js'], ['LionfishRig', 'reef_rigs/painted2.js']];     // painted.js holds seven creatures, painted2.js world b's nine
   function needScript(globalName, file, cb){
     if (window[globalName]){ cb(); return; }
     const ex = doc.querySelector('script[data-reefrig="' + globalName + '"]') ||
@@ -245,7 +257,8 @@
       const AX = x => x < 640 ? x * AXK : x >= 1000 ? DW - (DW0 - x) * AXK : DW / 2 + (x - 800) * AXK;
       const pickDPR = () => Math.max(0.75, Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 1.5, Math.sqrt((IS_TOUCH ? 2.0e6 : 2.4e6) / Math.max(1, innerWidth * innerHeight))));
       let DPR = pickDPR(), W = 0, H = 0, S = 1, OX = 0, OY = 0, LD = 1;        // LD = layer pixels per design unit
-      const perf = { gapEma: 16.7, costEma: 0, halfRate: IS_TOUCH, frames: 0, drawn: 0, bakes: 0, blits: 0, live: 0, cast: 0, fx: 0, area: 0, screens: 0, bakeMs: 0 };
+      const perf = { gapEma: 16.7, costEma: 0, halfRate: IS_TOUCH, frames: 0, drawn: 0, bakes: 0, blits: 0, live: 0, cast: 0, fx: 0, area: 0, screens: 0, bakeMs: 0, idleMax: 0, tripN: 0, tripSum: 0, tripMax: 0 };
+      const stepMs = {};                                      // what each baking step of each world cost, ms (for the harness)
       let Q = IS_TOUCH ? 1 : 2, qPin = null, qBadSince = 0, qGoodSince = 0, qClimbs = 0;
       let tod = 0.13, todSpeed = 1, todTween = null;        // boot: a bright morning
       let L = lookAt(tod), lookKey = -1;
@@ -274,18 +287,21 @@
       // profile (how far its top stands above the sand) over its own width.
       const LEFT = { x0: -30, x1: 520, k: 1 }, RIGHT = { x0: 1080, x1: 1630, k: 1 };
       const prof = P => u => { u = clamp01(u); for (let i = 1; i < P.length; i++) if (u <= P[i][0]){ const a = P[i - 1], b = P[i]; return lerp(a[1], b[1], smooth((u - a[0]) / (b[0] - a[0]))); } return P[P.length - 1][1]; };
-      const LEFT_H = prof([[0, 400], [0.16, 452], [0.34, 470], [0.5, 392], [0.66, 318], [0.8, 200], [0.92, 86], [1, 0]]);
-      const RIGHT_H = prof([[0, 0], [0.1, 120], [0.22, 250], [0.38, 356], [0.56, 512], [0.74, 548], [0.9, 492], [1, 470]]);
-      const leftY = x => SAND - LEFT_H((x - LEFT.x0) / (LEFT.x1 - LEFT.x0)) * LEFT.k - 14 * noise1(x * 0.02 + 3);
-      const rightY = x => SAND - RIGHT_H((x - RIGHT.x0) / (RIGHT.x1 - RIGHT.x0)) * RIGHT.k - 14 * noise1(x * 0.02 + 9);
       const SUN = { x: 0, y: -70 };                           // where the light comes from (above the surface, left of centre)
       let CS = 1;                                             // the cast's scale
+      // where the OTHER world stands, far off in the blue: its whole reef at scale f,
+      // its sand line on ay — the same thing as scaling it by f about (px, py)
+      const FAR = { f: 0.45, ay: 762, px: 0, py: 0 };
+      const SIL_EDGE = () => 0.1;                             // how much of a silhouette's width melts away at each of its two ends
       function layoutBase(){
         layoutDW = DW; narrow = DW < 1000;
         CS = clamp(DW / 1000, 0.62, 1);
         if (narrow){ LEFT.x0 = -20; LEFT.x1 = DW * 0.5; LEFT.k = 0.5; RIGHT.x0 = DW * 0.56; RIGHT.x1 = DW + 24; RIGHT.k = 0.52; }
         else { LEFT.x0 = -30; LEFT.x1 = Math.max(400, 520 * AXK); LEFT.k = 1; RIGHT.x0 = DW - Math.max(430, 550 * AXK); RIGHT.x1 = DW + 30; RIGHT.k = 1; }
         SUN.x = DW * (narrow ? 0.3 : 0.24);
+        // (a narrow picture's own reef leaves only a slit of a channel, low down — and in the game the card covers the water above the reef:
+        //  there the far reef stands smaller and to one side, so that its left-hand mass, sea fans and all, shows IN that slit)
+        FAR.f = narrow ? 0.36 : 0.45; FAR.ay = narrow ? 700 : 762; FAR.px = DW * (narrow ? 0.64 : 0.5); FAR.py = (FAR.ay - FAR.f * SAND) / (1 - FAR.f);
       }
 
       // ══════════════════════════════════════════════════════════════════════
@@ -325,16 +341,97 @@
         // depth: the far water darkens toward the bottom corners
         g.fillStyle = rg(g, DW * 0.5, DH * 0.2, DH * 0.3, Math.max(DW, DH) * 0.85, [[0, 'rgba(6,30,90,0)'], [1, 'rgba(6,24,84,0.36)']]); g.fillRect(0, 0, DW, DH);
       }
+      // ── the far water and the sand's two edges are the same in both worlds
+      // the sand runs back between the two masses and sinks away into the blue
+      const sandTop = x => 746 - 34 * Math.exp(-Math.pow((x - DW * 0.52) / (DW * 0.26), 2)) + 7 * noise1(x * 0.008 + 1.3);
+      const sandFront = x => 842 + 10 * noise1(x * 0.007 + 5) - 6 * Math.sin(x * 0.004);
+      const sandPath = (c, top) => { c.beginPath(); c.moveTo(-10, DH + 10); for (let x = -10; x <= DW + 10; x += 12) c.lineTo(x, top(x)); c.lineTo(DW + 10, DH + 10); c.closePath(); };
+      // one far plane of reef: a ridge of mounds with a few shapes standing on it, in
+      // one hazy tone (distance takes the colour); painted small and softened. It is
+      // the reef BEYOND the far reef — nobody travels there
+      function farPlane(g, base, amp, seed, tone, k){
+        const R = makeRng(seed), f = 0.0026 + seed % 5 * 0.0006;
+        const fy = x => base - amp * noise1(x * f + seed) - amp * 0.4 * noise1(x * f * 3.1 + seed * 2) - (x < DW * 0.5 ? (0.5 - x / DW) : (x / DW - 0.5)) * amp * 1.5;
+        const cv = mkCanvas(DW / k, DH / k), c = cv.getContext('2d'); c.scale(1 / k, 1 / k);
+        c.fillStyle = rgb(tone); c.strokeStyle = rgb(tone); c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-10, DH); for (let x = -10; x <= DW + 10; x += 14) c.lineTo(x, fy(x)); c.lineTo(DW + 10, DH); c.closePath(); c.fill();
+        for (let i = 0, n = Math.round(DW / 120); i < n; i++){
+          const x = (i + R()) * DW / n, y = fy(x) + 8, q = R(), s = 0.7 + R() * 0.9;
+          if (q < 0.3){                                        // a sea fan
+            for (let b = -4; b <= 4; b++){ c.lineWidth = 3.4 * s; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + b * 8 * s, y - 34 * s, x + b * 15 * s, y - (70 - Math.abs(b) * 7) * s); c.stroke(); }
+            c.lineWidth = 1.6 * s; for (let r0 = 1; r0 <= 4; r0++){ c.beginPath(); c.arc(x, y, 17 * r0 * s, Math.PI * 1.14, Math.PI * 1.86); c.stroke(); }
+          } else if (q < 0.5){                                 // a table coral
+            c.fillRect(x - 5 * s, y - 34 * s, 10 * s, 36 * s); c.beginPath(); c.ellipse(x, y - 36 * s, 46 * s, 9 * s, 0, 0, TAU); c.fill();
+          } else if (q < 0.75){                                // a coral head, a smaller one beside it
+            c.beginPath(); c.ellipse(x, y, 40 * s, 32 * s, 0, Math.PI, TAU); c.fill(); c.beginPath(); c.ellipse(x + 34 * s, y, 22 * s, 18 * s, 0, Math.PI, TAU); c.fill();
+          } else {                                             // staghorn
+            for (let b = -3; b <= 3; b++){ c.lineWidth = 5 * s; c.beginPath(); c.moveTo(x + b * 5 * s, y); c.lineTo(x + b * 15 * s, y - (52 - Math.abs(b) * 6) * s); c.stroke(); c.beginPath(); c.moveTo(x + b * 10 * s, y - 26 * s); c.lineTo(x + b * 10 * s + 12 * s, y - 46 * s); c.stroke(); }
+          }
+        }
+        g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(softCopy(cv, 1.6), 0, 0, DW, DH); g.restore();
+      }
+      const farTone = () => mixc(waterAt(640), [8, 22, 66], 0.5);                    // the colour distance leaves a reef
+      function paintFar(g){
+        const w0 = waterAt(640);
+        farPlane(g, narrow ? 640 : 676, 64, 3, mixc(mixc(w0, [8, 30, 84], 0.22), LIGHT, 0.06), 4);
+        g.fillStyle = lg(g, 0, 540, 0, 800, [[0, rgb(w0, 0)], [1, rgb(w0, 0.46)]]); g.fillRect(0, 540, DW, 260);      // water between it and the far reef
+      }
+      // the water that lies between us and the far reef: it pales the far reef's feet
+      const farHaze = g => {
+        const w0 = waterAt(640);
+        g.fillStyle = lg(g, 0, 600, 0, 810, [[0, rgb(w0, 0)], [1, rgb(w0, 0.34)]]); g.fillRect(0, 600, DW, 210);
+      };
+      // the water is one sea, but each world sees it in its own colour: world b's is
+      // greener above and more violet in the deep — one gradient laid over the shared water
+      function tint(g, w, k){
+        if (!w.isB || k <= 0.004) return;
+        g.save(); g.globalAlpha = k; g.fillStyle = lg(g, 0, 0, 0, DH, [[0, 'rgba(60,235,200,0.22)'], [0.4, 'rgba(14,150,160,0.16)'], [0.8, 'rgba(40,24,120,0.2)'], [1, 'rgba(46,20,110,0.26)']]); g.fillRect(0, 0, DW, DH); g.restore();
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // THE TWO WORLDS. The reef is two places, each the other's far backdrop:
+      // world 'a' (the coral garden: a bommie and a pinnacle) and world 'b'
+      // (the canyon: three coral towers and an arch). makeWorld(id) holds
+      // EVERYTHING that belongs to one of them — its rock, colonies, sand,
+      // floor, baked layers, sway books, flipbooks, cast, clock and taps — so
+      // the world we are not in is simply parked: nothing of it is stepped or
+      // drawn except its SILHOUETTE, which stands far off in the other's water.
+      // A tap on that silhouette travels there (THE JOURNEY, further down).
+      // ══════════════════════════════════════════════════════════════════════
+      const WORLDS = {};
+      const other = w => w === WORLDS.a ? WORLDS.b : WORLDS.a;
+      let rigsReady = false, autoCast = true;
+      const ORBIT = { arrived: 0, passed: 0, stale: 0 };       // how targets were retired (stale should stay 0)
+      const TAPS = { cast: 0, station: 0, anemone: 0, clam: 0, chest: 0, star: 0, coral: 0, hour: 0, water: 0, far: 0, urn: 0 };
+      const FLOOR_Y = 640;                                    // the floor's own layer starts here
+      function makeWorld(ID){
+      const isB = ID === 'b', me = { id: ID, isB, tOff: 0, parkedAt: isB ? 0 : null, cast: false, stage: 0, reefL: null, silL: null, floorL: null, glowL: null, maskL: null };
+      let NOW = 0;                                            // this world's own clock: it stops while we are away
+      // each mass is a height profile (how far its top stands above the sand) over its own
+      // width. World a: a tall bommie, a pinnacle. World b: three towers, a wall with an ARCH in it.
+      const LEFT_H = isB ? prof([[0, 330], [0.1, 496], [0.2, 520], [0.28, 300], [0.38, 250], [0.5, 430], [0.6, 440], [0.68, 220], [0.8, 170], [0.88, 250], [0.95, 120], [1, 0]])
+                         : prof([[0, 400], [0.16, 452], [0.34, 470], [0.5, 392], [0.66, 318], [0.8, 200], [0.92, 86], [1, 0]]);
+      const RIGHT_H = isB ? prof([[0, 250], [0.06, 356], [0.2, 400], [0.4, 440], [0.6, 500], [0.8, 530], [1, 480]])
+                          : prof([[0, 0], [0.1, 120], [0.22, 250], [0.38, 356], [0.56, 512], [0.74, 548], [0.9, 492], [1, 470]]);
+      const leftY = x => SAND - LEFT_H((x - LEFT.x0) / (LEFT.x1 - LEFT.x0)) * LEFT.k - 14 * noise1(x * 0.02 + 3);
+      const rightY = x => SAND - RIGHT_H((x - RIGHT.x0) / (RIGHT.x1 - RIGHT.x0)) * RIGHT.k - 14 * noise1(x * 0.02 + 9);
+      // world b's arch: an opening through the right-hand wall, standing on the sand
+      const ARCH = { x: 0, w: 0, h: 0 };
+      const archAt = () => { const w = RIGHT.x1 - RIGHT.x0; ARCH.x = RIGHT.x0 + w * 0.34; ARCH.w = w * 0.19; ARCH.h = 300 * RIGHT.k; };
+      const inArch = (x, y, rx, ry) => isB && Math.pow((x - ARCH.x) / (ARCH.w + rx * 0.5), 2) + Math.pow((y - SAND - 20) / (ARCH.h + ry * 0.5), 2) < 1;
 
       // ══════════════════════════════════════════════════════════════════════
       // THE ROCK — reef limestone: piles of lumpy boulders, each lit from above,
-      // grained, pitted, crusted with colour
+      // grained, pitted, crusted with colour (world b: dark basalt, crusted in
+      // orange, teal and violet)
       // ══════════════════════════════════════════════════════════════════════
       // painters take a bundle B = { g: the picture, e: the night's own light
       // (emissive, may be null), m: where moving light may fall (mask, may be null) }
       const SUNLIT = [255, 240, 206];
-      const ROCK_TONES = ['#7C6A58', '#6A5E66', '#86705A', '#5E5462', '#8E7A60', '#74665E', '#6E6A52'];
-      const CRUSTS = ['#C97F9E', '#A988C8', '#D58A4A', '#D6B552', '#B85C62', '#7FA066', '#5EA69C', '#D79AB6', '#9FB25E', '#8E7CB4'];
+      const ROCK_TONES = isB ? ['#5A5870', '#4E5468', '#66607A', '#474C62', '#6C6880', '#525A6C', '#5E5674']
+                             : ['#7C6A58', '#6A5E66', '#86705A', '#5E5462', '#8E7A60', '#74665E', '#6E6A52'];
+      const CRUSTS = isB ? ['#E08A3C', '#3EA8A0', '#8E6AD0', '#E0B03C', '#D0607A', '#58B07C', '#4C8AD8', '#E8A0C0', '#C7C25A', '#B45CA8']
+                         : ['#C97F9E', '#A988C8', '#D58A4A', '#D6B552', '#B85C62', '#7FA066', '#5EA69C', '#D79AB6', '#9FB25E', '#8E7CB4'];
       function crust(g, R, x, y, rx, ry){                      // a splash of living colour on the rock: coralline algae, a sponge, turf
         const col = CRUSTS[Math.floor(R() * CRUSTS.length)];
         for (let k = 0, n = 3 + Math.floor(R() * 4); k < n; k++){   // a few overlapping lobes make one ragged patch
@@ -382,7 +479,9 @@
           for (let y = top, row = 0; y < SAND + 60; y += size * 0.62, row++){
             const xx = x + (R() - 0.5) * size * 0.7, yy0 = fy(xx); if (yy0 > SAND - 6) continue;
             const rx = size * (0.66 + R() * 0.6) * (row ? 1 + Math.min(0.5, row * 0.08) : 0.9), ry = rx * (0.55 + R() * 0.26);
-            out.push({ k: 'rock', x: xx, y: Math.max(yy0 + ry * 0.72, y + ry * 0.7 + (R() - 0.5) * size * 0.3), rx, ry, seed: 1 + Math.floor(R() * 1e9) });
+            const yy = Math.max(yy0 + ry * 0.72, y + ry * 0.7 + (R() - 0.5) * size * 0.3), sd = 1 + Math.floor(R() * 1e9);
+            if (inArch(xx, yy, rx, ry)) continue;              // world b: the arch is where no rock is
+            out.push({ k: 'rock', x: xx, y: yy, rx, ry, seed: sd });
           }
         }
         return out;
@@ -596,20 +695,160 @@
         close3(B);
       }
 
+      // ── world b's colonies ─────────────────────────────────────────────────
+      // PILLAR CORAL: a stand of blunt columns, furred with polyps, the tallest in the middle
+      function cPillar(B, x, y, s, col, R){
+        const g = B.g; open3(B, x, y, s);
+        softEllipse(g, 6, 2, 72, 14, [10, 16, 52], 0.5);
+        const P = [[-46, 72, 12], [-23, 120, 14], [2, 152, 15], [27, 106, 13], [47, 64, 11], [-9, 62, 12], [15, 50, 11]].sort((a, b) => b[1] - a[1]);
+        for (const p of P){
+          const px = p[0] + (R() - 0.5) * 6, h = p[1] * (0.86 + R() * 0.28), r = p[2], lean = px / 60 * 0.13 + (R() - 0.5) * 0.06;
+          for (const c of [g, B.e, B.m]) if (c){ c.save(); c.translate(px, 0); c.rotate(lean); }
+          const pil = c => { c.beginPath(); c.moveTo(-r, 2); c.bezierCurveTo(-r * 1.14, -h * 0.4, -r * 0.98, -h * 0.8, -r * 0.82, -h + r * 0.5); c.quadraticCurveTo(0, -h - r * 0.72, r * 0.82, -h + r * 0.5); c.bezierCurveTo(r * 0.98, -h * 0.8, r * 1.14, -h * 0.4, r, 2); c.closePath(); };
+          pil(g); g.fillStyle = lg(g, -r, 0, r, 0, [[0, lit(col, 0.44)], [0.34, rgb(col)], [0.74, shd(col, 0.4)], [1, shd(col, 0.66)]]); g.fill();
+          g.save(); g.clip(); g.lineCap = 'round'; g.lineWidth = 1;
+          for (let i = 0, n = Math.round(h * r / 8); i < n; i++){        // its fur of polyps: paler where the light lands
+            const u = R() * 2 - 1, qx = u * r, qy = -R() * h; g.strokeStyle = u < 0.1 ? lit(col, 0.6) : shd(col, 0.24); g.globalAlpha = 0.3 + R() * 0.45;
+            g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + u * 1.8, qy - 2.6); g.stroke();
+          }
+          g.globalAlpha = 1; softEllipse(g, -r * 0.3, -h + r * 0.5, r * 0.8, r * 0.8, LIGHT, 0.42);
+          g.fillStyle = lg(g, 0, -h * 0.3, 0, 2, [[0, rgb(SHADE, 0)], [1, rgb(SHADE, 0.5)]]); g.fillRect(-r * 1.4, -h * 0.3, r * 2.8, h * 0.3 + 2);
+          g.restore();
+          if (B.e){ pil(B.e); B.e.fillStyle = rgb(hexc(neonOf(col)), 0.07); B.e.fill(); emitDots(B.e, R, Math.round(h / 8), -r * 0.8, -h, r * 0.8, -6, neonOf(col), 1.3); }
+          if (B.m){ pil(B.m); maskFill(B.m, -h, 0); }
+          for (const c of [g, B.e, B.m]) if (c) c.restore();
+        }
+        close3(B);
+      }
+      // ELKHORN: broad flat antlers reaching up and out, ridged, pale along their growing edges
+      function cElk(B, x, y, s, col, R, tip){
+        const g = B.g; tip = tip || '#FFF3D6'; open3(B, x, y, s);
+        softEllipse(g, 6, 2, 82, 15, [10, 16, 52], 0.5);
+        g.fillStyle = shd(col, 0.55); g.beginPath(); g.ellipse(0, 0, 30, 9, 0, Math.PI, TAU); g.fill();
+        const blade = (c, len, w, wob) => { c.beginPath(); c.moveTo(-8, 2); c.bezierCurveTo(-10, -len * 0.34, -w * 1.04, -len * 0.5, -w, -len * 0.84);
+          for (let k = 0; k < 4; k++){ const u1 = -w + (k + 1) * w * 0.5; c.quadraticCurveTo(u1 - w * 0.25, -len * (1.03 + wob[k]), u1, -len * (0.86 + (k === 3 ? -0.02 : wob[k] * 0.3))); }
+          c.bezierCurveTo(w * 1.04, -len * 0.5, 10, -len * 0.34, 8, 2); c.closePath(); };
+        const rows = [[-0.95, 84, 26, 0.3], [0.9, 80, 26, 0.3], [-0.2, 100, 28, 0.3], [-1.3, 96, 30, 0], [1.25, 92, 30, 0], [-0.62, 118, 34, 0], [0.55, 122, 34, 0], [0, 110, 30, 0]];   // lean · length · half width · how far back
+        for (const b of rows){
+          const a = b[0] + (R() - 0.5) * 0.12, len = b[1] * (0.9 + R() * 0.2), w = b[2], c0 = b[3] ? mixc(col, SHADE, b[3]) : hexc(col), wob = [R() * 0.08, R() * 0.08, R() * 0.08, R() * 0.08];
+          for (const c of [g, B.e, B.m]) if (c){ c.save(); c.rotate(a); }
+          blade(g, len, w, wob); g.fillStyle = lg(g, -w, 0, w, 0, [[0, lit(c0, 0.38)], [0.42, rgb(c0)], [1, shd(c0, 0.5)]]); g.fill();
+          g.save(); g.clip(); g.lineCap = 'round';
+          for (let k = -4; k <= 4; k++){ g.strokeStyle = shd(c0, 0.44); g.globalAlpha = 0.3; g.lineWidth = 1.6; g.beginPath(); g.moveTo(k * 1.4, 0); g.quadraticCurveTo(k * w * 0.16, -len * 0.5, k * w * 0.25, -len); g.stroke(); }     // ridges fanning from the foot
+          g.globalAlpha = 1; dots(g, R, Math.round(len * w / 24), -w, -len, w, 0, 0.6, 1.4, lit(c0, 0.6), 0.25, 0.65);
+          softEllipse(g, -w * 0.4, -len * 0.6, w * 0.5, len * 0.3, LIGHT, 0.26);
+          g.fillStyle = lg(g, 0, -len * 1.08, 0, -len * 0.7, [[0, rgb(tip, 0.9)], [0.4, rgb(tip, 0.6)], [1, rgb(tip, 0)]]); g.fillRect(-w * 1.2, -len * 1.1, w * 2.4, len * 0.42);              // the pale growing edge
+          g.fillStyle = lg(g, 0, -len * 0.3, 0, 2, [[0, rgb(SHADE, 0)], [1, rgb(SHADE, 0.5)]]); g.fillRect(-w * 1.2, -len * 0.3, w * 2.4, len * 0.3 + 2);
+          g.restore();
+          if (B.e){ blade(B.e, len, w, wob); B.e.fillStyle = rgb(hexc(neonOf(col)), 0.06); B.e.fill(); emitDots(B.e, R, 7, -w * 0.9, -len * 1.02, w * 0.9, -len * 0.86, neonOf(tip), 1.6); }
+          if (B.m){ blade(B.m, len, w, wob); maskFill(B.m, -len, 0); }
+          for (const c of [g, B.e, B.m]) if (c) c.restore();
+        }
+        close3(B);
+      }
+      // CABBAGE CORAL: thin ruffled leaves whorled one inside the other — a great stone rose
+      function cRose(B, x, y, s, col, R){
+        const g = B.g; open3(B, x, y, s);
+        softEllipse(g, 6, 2, 82, 16, [10, 16, 52], 0.5);
+        g.fillStyle = lg(g, -24, 0, 24, 0, [[0, shd(col, 0.34)], [1, shd(col, 0.72)]]); g.beginPath(); g.moveTo(-24, 2); g.quadraticCurveTo(-30, -16, -54, -26); g.lineTo(54, -26); g.quadraticCurveTo(30, -16, 24, 2); g.closePath(); g.fill();
+        for (let i = 0, n = 6; i < n; i++){                    // the outer leaves first, each a little higher than the last
+          const k = i / (n - 1), rx = 78 - k * 58, ry = 27 - k * 17, cy = -30 - k * 22, ph = R() * 6, lobes = 9 - i, dx = (R() - 0.5) * 8 * k;
+          const leaf = (c, drop, grow) => { c.beginPath(); for (let j = 0; j <= 48; j++){ const a = j / 48 * TAU, rr = grow * (1 + Math.sin(a * lobes + ph) * 0.085 + Math.sin(a * 3 + ph * 2) * 0.04), xx = dx + Math.cos(a) * rx * rr, yy = cy + drop + Math.sin(a) * ry * rr; if (j) c.lineTo(xx, yy); else c.moveTo(xx, yy); } c.closePath(); };
+          leaf(g, 9, 0.94); g.fillStyle = shd(col, 0.62); g.fill();                                           // the leaf's outer wall, in shade
+          leaf(g, 0, 1); g.fillStyle = rg(g, dx - rx * 0.3, cy - ry * 0.7, 2, rx * 1.4, [[0, lit(col, 0.54)], [0.55, rgb(col)], [1, shd(col, 0.3)]]); g.fill();
+          g.save(); g.clip();
+          softEllipse(g, dx + 4, cy + ry * 0.25, rx * 0.8, ry * 0.78, SHADE, 0.62);                           // its hollow
+          g.strokeStyle = lit(col, 0.5); g.globalAlpha = 0.3; g.lineWidth = 1;
+          for (let j = 0; j < 22; j++){ const a = j / 22 * TAU; g.beginPath(); g.moveTo(dx + Math.cos(a) * rx * 0.6, cy + Math.sin(a) * ry * 0.6); g.lineTo(dx + Math.cos(a) * rx * 1.1, cy + Math.sin(a) * ry * 1.1); g.stroke(); }
+          g.globalAlpha = 1; g.restore();
+          g.strokeStyle = lit(col, 0.7); g.lineWidth = 1.5; g.globalAlpha = 0.75; leaf(g, 0, 1); g.stroke(); g.globalAlpha = 1;      // the pale rim
+          if (B.e){ leaf(B.e, 0, 1); B.e.strokeStyle = rgb(hexc(neonOf(col)), 0.3); B.e.lineWidth = 1.2; B.e.stroke(); B.e.fillStyle = rgb(hexc(neonOf(col)), 0.045); B.e.fill(); }
+          if (B.m){ leaf(B.m, 0, 1); B.m.fillStyle = 'rgba(255,255,255,0.85)'; B.m.fill(); }
+        }
+        close3(B);
+      }
+      // FINGER LEATHER CORAL: a soft hand of thick knobbly fingers, downy with polyps
+      function cFinger(B, x, y, s, col, R){
+        const g = B.g; open3(B, x, y, s);
+        softEllipse(g, 6, 2, 66, 13, [10, 16, 52], 0.5);
+        const tips = [];
+        const grow = (x0, y0, a, len, w, d) => {
+          const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len;
+          limb(g, x0, y0, x1, y1, w, w * 0.86, col, 0.5);
+          if (d > 0){ const n = R() < 0.5 ? 2 : 3; for (let i = 0; i < n; i++) grow(x1, y1, a + (i - (n - 1) / 2) * (0.5 + R() * 0.2) + (R() - 0.5) * 0.16, len * (0.62 + R() * 0.2), w * 0.8, d - 1); }
+          else tips.push([x1, y1, w * 0.86]);
+        };
+        limb(g, 0, 2, 0, -26, 38, 30, col, 0.4);
+        for (const a of [-2.3, -1.85, -1.4, -0.95]) grow((a + 1.6) * 14, -24, a + (R() - 0.5) * 0.14, 34 + R() * 12, 20, 2);
+        for (const tp of tips){
+          g.fillStyle = rg(g, tp[0] - tp[2] * 0.2, tp[1] - tp[2] * 0.25, 1, tp[2] * 0.7, [[0, lit(col, 0.7)], [1, rgb(col)]]); g.beginPath(); g.arc(tp[0], tp[1], tp[2] * 0.52, 0, TAU); g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 7; i++){ const a = R() * TAU, d = R() * tp[2] * 0.5; g.beginPath(); g.arc(tp[0] + Math.cos(a) * d, tp[1] + Math.sin(a) * d, 0.8, 0, TAU); g.fill(); }
+          if (B.e){ B.e.fillStyle = neonOf(col); B.e.globalAlpha = 0.8; B.e.beginPath(); B.e.arc(tp[0], tp[1], tp[2] * 0.4, 0, TAU); B.e.fill(); B.e.globalAlpha = 1; }
+          if (B.m){ B.m.fillStyle = 'rgba(255,255,255,0.8)'; B.m.beginPath(); B.m.arc(tp[0], tp[1], tp[2] * 0.9, 0, TAU); B.m.fill(); }
+        }
+        close3(B);
+      }
+      // VASE SPONGE: a goblet with a wavy lip, ribbed outside, deep and dark within
+      function cVase(B, x, y, s, col, R){
+        const g = B.g; open3(B, x, y, s);
+        softEllipse(g, 6, 2, 56, 12, [10, 16, 52], 0.5);
+        const ph = R() * 6;
+        const lip = c => { c.beginPath(); for (let j = 0; j <= 40; j++){ const a = j / 40 * TAU, rr = 1 + Math.sin(a * 6 + ph) * 0.045, xx = Math.cos(a) * 58 * rr, yy = -104 + Math.sin(a) * 17 * rr - Math.sin(a * 6 + ph) * 2.2; if (j) c.lineTo(xx, yy); else c.moveTo(xx, yy); } c.closePath(); };
+        const body = c => { c.beginPath(); c.moveTo(-58, -104); c.bezierCurveTo(-56, -60, -22, -34, -16, 2); c.lineTo(16, 2); c.bezierCurveTo(22, -34, 56, -60, 58, -104); c.bezierCurveTo(40, -82, -40, -82, -58, -104); c.closePath(); };
+        lip(g); g.fillStyle = rg(g, 8, -98, 2, 62, [[0, '#0C1230'], [0.7, shd(col, 0.74)], [1, shd(col, 0.42)]]); g.fill();                  // the far wall's inside, seen over the near lip
+        body(g); g.fillStyle = lg(g, -56, 0, 56, 0, [[0, lit(col, 0.42)], [0.32, rgb(col)], [0.72, shd(col, 0.38)], [1, shd(col, 0.66)]]); g.fill();
+        g.save(); g.clip();
+        for (let j = -5; j <= 5; j++){ const u = j / 5.5;      // ribs
+          g.strokeStyle = shd(col, 0.6); g.globalAlpha = 0.4; g.lineWidth = 2.4; g.beginPath(); g.moveTo(u * 15, 2); g.bezierCurveTo(u * 22, -34, u * 54, -60, u * 58, -100); g.stroke();
+          g.strokeStyle = lit(col, 0.55); g.globalAlpha = 0.3; g.lineWidth = 1.2; g.beginPath(); g.moveTo(u * 15 - 2.4, 2); g.bezierCurveTo(u * 22 - 2.6, -34, u * 54 - 2.6, -60, u * 58 - 2.6, -100); g.stroke(); }
+        g.globalAlpha = 1; dots(g, R, 70, -58, -100, 58, 0, 0.6, 1.6, shd(col, 0.6), 0.2, 0.5);
+        softEllipse(g, -26, -66, 16, 34, LIGHT, 0.26);
+        g.fillStyle = lg(g, 0, -30, 0, 2, [[0, rgb(SHADE, 0)], [1, rgb(SHADE, 0.55)]]); g.fillRect(-60, -30, 120, 32);
+        g.restore();
+        g.strokeStyle = lit(col, 0.62); g.lineWidth = 3; g.lineJoin = 'round'; lip(g); g.stroke();                                        // the lip all round
+        if (B.e){ lip(B.e); B.e.strokeStyle = rgb(hexc(neonOf(col)), 0.4); B.e.lineWidth = 1.6; B.e.stroke(); body(B.e); B.e.fillStyle = rgb(hexc(neonOf(col)), 0.045); B.e.fill(); }
+        if (B.m){ body(B.m); maskFill(B.m, -104, 2); }
+        close3(B);
+      }
+      // SUN CORAL: a clump of orange cups, each a little flower of tentacles (they glow after dark)
+      function cSun(B, x, y, s, col, R, tip){
+        const g = B.g; tip = tip || '#FFD84A'; open3(B, x, y, s);
+        softEllipse(g, 4, 2, 64, 12, [10, 16, 52], 0.5);
+        const dome = c => { c.beginPath(); c.moveTo(-54, 2); c.bezierCurveTo(-58, -30, -30, -50, 0, -50); c.bezierCurveTo(30, -50, 58, -30, 54, 2); c.closePath(); };
+        dome(g); g.fillStyle = rg(g, -18, -36, 4, 80, [[0, rgb(mixc(col, SHADE, 0.2))], [1, shd(col, 0.74)]]); g.fill();
+        const cups = []; for (let i = 0; i < 15; i++){ const a = Math.PI * (0.06 + R() * 0.88), d = Math.sqrt(R()); cups.push([Math.cos(a) * 50 * d, -Math.sin(a) * 44 * d - 6, 9 + R() * 4 - d * 1.5]); }
+        cups.sort((p, q) => p[1] - q[1]);
+        g.lineCap = 'round';
+        for (const c of cups){
+          const r = c[2];
+          g.fillStyle = lg(g, c[0] - r, 0, c[0] + r, 0, [[0, lit(col, 0.3)], [0.5, rgb(col)], [1, shd(col, 0.5)]]);                    // its short cup
+          g.beginPath(); g.moveTo(c[0] - r * 0.7, c[1] + r * 1.1); g.lineTo(c[0] - r * 0.8, c[1]); g.lineTo(c[0] + r * 0.8, c[1]); g.lineTo(c[0] + r * 0.7, c[1] + r * 1.1); g.closePath(); g.fill();
+          g.strokeStyle = rgb(tip); g.lineWidth = 1.7;
+          for (let k = 0; k < 14; k++){ const a = k / 14 * TAU + R() * 0.2, len = r * (1.0 + R() * 0.5); g.globalAlpha = Math.sin(a) > 0 ? 1 : 0.78;
+            g.beginPath(); g.moveTo(c[0] + Math.cos(a) * r * 0.4, c[1] + Math.sin(a) * r * 0.2); g.quadraticCurveTo(c[0] + Math.cos(a) * len * 0.8, c[1] + Math.sin(a) * len * 0.42 - 3, c[0] + Math.cos(a) * len, c[1] + Math.sin(a) * len * 0.5 - 1.6); g.stroke(); }
+          g.globalAlpha = 1;
+          g.fillStyle = rg(g, c[0], c[1], 0.5, r * 0.5, [[0, shd(col, 0.5)], [1, rgb(col)]]); g.beginPath(); g.ellipse(c[0], c[1], r * 0.46, r * 0.26, 0, 0, TAU); g.fill();            // the mouth
+          if (B.e){ B.e.fillStyle = rgb(hexc(neonOf(tip)), 0.5); B.e.beginPath(); B.e.arc(c[0], c[1] - 1, r * 0.9, 0, TAU); B.e.fill(); }
+          if (B.m){ B.m.fillStyle = 'rgba(255,255,255,0.75)'; B.m.beginPath(); B.m.arc(c[0], c[1], r * 1.2, 0, TAU); B.m.fill(); }
+        }
+        if (B.m){ dome(B.m); maskFill(B.m, -50, 2); }
+        close3(B);
+      }
+
       // ══════════════════════════════════════════════════════════════════════
       // THE SWAYING THINGS — painted once each (fine detail is free here), then
       // bent into 15 baked frames (swayBook); on screen a plant is one blit.
       // Painters draw in their own units with (0, 0) at the foot.
       // ══════════════════════════════════════════════════════════════════════
-      const SWAY_SIZE = { fan: [300, 300], soft: [200, 230], whip: [190, 330], grass: [190, 190], anemB: [300, 170], anemF: [300, 170], plume: [170, 270] };
-      const SWAY_AMP = { fan: 14, soft: 16, whip: 34, grass: 26, anemB: 16, anemF: 22, plume: 30 };
-      const SWAY_COL = { fan: [[COR.red, COR.orange], [COR.violet, COR.lavender], [COR.yellow, COR.cream], [COR.magenta, COR.rose]],
-                         soft: [[COR.pink, '#FFD9E6'], [COR.orange, '#FFE2C0'], [COR.violet, '#E9DCFF'], [COR.red, '#FFD0C8']],
+      const SWAY_SIZE = { fan: [372, 300], soft: [200, 230], whip: [190, 330], grass: [190, 190], anemB: [300, 170], anemF: [300, 170], plume: [170, 270], wire: [230, 310], pen: [150, 230], tube: [300, 200] };
+      const SWAY_AMP = { fan: 14, soft: 16, whip: 34, grass: 26, anemB: 16, anemF: 22, plume: 30, wire: 34, pen: 18, tube: 22 };
+      const SWAY_COL = { fan: [[COR.red, COR.orange], [COR.violet, COR.lavender], [COR.yellow, COR.cream], [COR.magenta, COR.rose], ['#3E5CC8', '#BFD4FF'], ['#7A3EB8', '#E8C8FF'], ['#E0A82E', '#FFF0B8']],
+                         soft: [[COR.pink, '#FFD9E6'], [COR.orange, '#FFE2C0'], [COR.violet, '#E9DCFF'], [COR.red, '#FFD0C8'], ['#3EB8A8', '#E6FFF6'], ['#E8B83A', '#FFF6CC']],
                          anem: [['#F3E7C2', '#C96AD8', '#B24A8E'], ['#CFF0C4', '#F06AA0', '#8A4AB4'], ['#F6D9E2', '#6AC8E0', '#C45A6E']] };
       function paintSway(g, kind, c, R){
         g.lineCap = 'round'; g.lineJoin = 'round';
         if (kind === 'fan'){                                  // a gorgonian: one plane of ever finer branches, a net between them, pale polyps
-          const C = SWAY_COL.fan[c % 4], twigs = [];
+          const C = SWAY_COL.fan[c % SWAY_COL.fan.length], twigs = [];
           const grow = (x, y, a, len, w, d) => {
             const bend = (R() - 0.5) * 0.5, mx = x + Math.cos(a + bend) * len * 0.5, my = y + Math.sin(a + bend) * len * 0.5, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
             g.strokeStyle = d > 3 ? shd(C[0], 0.3) : d > 1 ? rgb(C[0]) : lit(C[1], 0.1); g.lineWidth = w;
@@ -628,7 +867,7 @@
           g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,0.75)';
           for (const p of twigs) if (p[4] < 3 && R() < 0.6){ g.beginPath(); g.arc(p[0] + (R() - 0.5) * 3, p[1] + (R() - 0.5) * 3, 0.9, 0, TAU); g.fill(); }
         } else if (kind === 'soft'){                           // a soft coral tree: a glassy trunk, branches ending in spiky bunches
-          const C = SWAY_COL.soft[c % 4];
+          const C = SWAY_COL.soft[c % SWAY_COL.soft.length];
           const trunk = (x0, y0, x1, y1, w) => { g.strokeStyle = rgb(mixc(C[0], [255, 240, 244], 0.7), 0.6); g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + (R() - 0.5) * 12, (y0 + y1) / 2, x1, y1); g.stroke();
             g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = w * 0.3; g.beginPath(); g.moveTo(x0 - w * 0.2, y0); g.quadraticCurveTo((x0 + x1) / 2 - w * 0.2, (y0 + y1) / 2, x1 - w * 0.2, y1); g.stroke(); };
           trunk(0, 0, 0, -70, 20);
@@ -668,6 +907,41 @@
             for (let k = 0; k < 40; k++){ const u = 0.14 + k / 40 * 0.84, q = 1 - u, px = q * q * (i - 2) * 5 + 2 * q * u * cx + u * u * lean, py = 2 * q * u * (-h * 0.55) + u * u * -h, len = 16 * (1 - u * 0.6);
               for (const d of [-1, 1]){ g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + d * len * 0.6, py - 3, px + d * len, py - 8 - len * 0.2); g.stroke(); } }
           }
+        } else if (kind === 'wire'){                           // wire corals (world b): long whips that end in a corkscrew
+          const col = ['#B8D24A', '#F0A03C', '#E86A8A'][c % 3];
+          for (let i = 0; i < 6; i++){
+            const lean = (i - 2.5) * 22 + (R() - 0.5) * 16, h = 170 + R() * 110, x0 = (i - 2.5) * 5, turns = 2.2 + R() * 1.4, r0 = 9 + R() * 7, dir = R() < 0.5 ? -1 : 1, pts = [];
+            for (let k = 0; k <= 60; k++){ const u = k / 60, sp = smooth((u - 0.52) / 0.48), a = sp * turns * TAU * dir;        // straight, then it winds
+              pts.push([x0 + lean * u + Math.sin(a) * r0 * sp, -h * u + (1 - Math.cos(a)) * r0 * 0.5 * sp]); }
+            g.strokeStyle = shd(col, 0.34); g.lineWidth = 4.6; smoothOpen(g, pts); g.stroke();
+            g.strokeStyle = lit(col, 0.3); g.lineWidth = 1.8; g.translate(-0.9, 0); smoothOpen(g, pts); g.stroke(); g.translate(0.9, 0);
+            g.fillStyle = 'rgba(255,250,224,0.85)'; for (let k = 6; k < 60; k += 2){ const p = pts[k]; g.beginPath(); g.arc(p[0] + (k % 4 ? -2.6 : 2.6), p[1], 1, 0, TAU); g.fill(); }
+          }
+        } else if (kind === 'pen'){                            // a sea pen (world b): one plump quill, its leaves in two rows
+          const C = [['#F2A24A', '#FFE2B0'], ['#E67A9A', '#FFD6E2'], ['#B48CF0', '#EADCFF']][c % 3];
+          g.strokeStyle = shd(C[0], 0.3); g.lineWidth = 12; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-4, -30, 0, -52); g.stroke();                        // the bulb that holds it in the sand
+          g.strokeStyle = lit(C[0], 0.2); g.lineWidth = 5; g.beginPath(); g.moveTo(-2, -2); g.quadraticCurveTo(-6, -30, -2, -50); g.stroke();
+          for (let k = 0, n = 15; k < n; k++){
+            const u = k / (n - 1), yy = -52 - u * 150, len = 54 * Math.sin(Math.PI * (0.12 + u * 0.88)) * (1 - u * 0.25) + 8, xx = Math.sin(u * 2.2) * 8;
+            for (const d of [-1, 1]){
+              g.fillStyle = lg(g, xx, yy, xx + d * len, yy - 16, [[0, shd(C[0], 0.2)], [0.5, rgb(C[0])], [1, C[1]]]);
+              g.beginPath(); g.moveTo(xx, yy + 5); g.quadraticCurveTo(xx + d * len * 0.6, yy + 6, xx + d * len, yy - 18); g.quadraticCurveTo(xx + d * len * 0.4, yy - 12, xx, yy - 6); g.closePath(); g.fill();
+              g.fillStyle = 'rgba(255,255,255,0.8)'; for (let q = 1; q <= 5; q++){ const v = q / 5.5; g.beginPath(); g.arc(xx + d * len * v, yy + 4 - v * v * 21, 1, 0, TAU); g.fill(); }
+            }
+          }
+          const sp = []; for (let k = 0; k <= 10; k++){ const u = k / 10; sp.push([Math.sin(u * 2.2) * 8, -52 - u * 156]); }
+          g.strokeStyle = shd(C[0], 0.25); g.lineWidth = 5; smoothOpen(g, sp); g.stroke();
+          g.strokeStyle = lit(C[1], 0.2); g.lineWidth = 1.6; g.translate(-1, 0); smoothOpen(g, sp); g.stroke(); g.translate(1, 0);
+        } else if (kind === 'tube'){                           // a tube anemone (world b): a leathery tube, a crown of long fine tentacles
+          const C = [['#B48CF0', '#F4ECFF'], ['#58C8C0', '#EAFFF8'], ['#F08A6A', '#FFE9D8']][c % 3];
+          g.fillStyle = lg(g, -16, 0, 16, 0, [[0, '#9A8E86'], [0.4, '#7A6E6C'], [1, '#463E4C']]); g.beginPath(); g.moveTo(-15, 0); g.lineTo(-12, -52); g.lineTo(12, -52); g.lineTo(15, 0); g.closePath(); g.fill();
+          g.fillStyle = '#2A2238'; g.beginPath(); g.ellipse(0, -52, 12, 4.4, 0, 0, TAU); g.fill();
+          for (let pass = 0; pass < 2; pass++) for (let i = 0, n = pass ? 30 : 34; i < n; i++){                // the long outer ring, then the short inner tuft
+            const a = Math.PI * (1.02 + (i + R() * 0.8) / n * 0.96), len = (pass ? 40 : 96) + R() * (pass ? 20 : 44), droop = pass ? 4 : 26 + R() * 34;
+            const ex = Math.cos(a) * len * (pass ? 0.5 : 1), ey = Math.min(-4, -52 + Math.sin(a) * len * (pass ? 1 : 0.62) + (pass ? 0 : droop * Math.abs(Math.cos(a))));
+            g.strokeStyle = rgb(mixc(C[0], '#FFFFFF', pass ? 0.3 : 0), 0.9); g.lineWidth = pass ? 2.2 : 2.6; g.beginPath(); g.moveTo(Math.cos(a) * 8, -52); g.quadraticCurveTo(Math.cos(a) * len * 0.5, -52 + Math.sin(a) * len * 0.9, ex, ey); g.stroke();
+            g.fillStyle = C[1]; g.beginPath(); g.arc(ex, ey, 1.9, 0, TAU); g.fill();
+          }
         } else {                                               // an anemone: anemB = its column and the far tentacles, anemF = the near ones
           const C = SWAY_COL.anem[c % 3], front = kind === 'anemF';
           if (!front){
@@ -692,47 +966,16 @@
       }
 
       // ══════════════════════════════════════════════════════════════════════
-      // THE FAR REEF AND THE SAND
+      // THE SAND (its two edges, and the far reef beyond it, are shared: see above)
       // ══════════════════════════════════════════════════════════════════════
-      // the sand runs back between the two masses and sinks away into the blue
-      const sandTop = x => 746 - 34 * Math.exp(-Math.pow((x - DW * 0.52) / (DW * 0.26), 2)) + 7 * noise1(x * 0.008 + 1.3);
-      // one far plane of reef: a ridge of mounds with a few shapes standing on it, in
-      // one hazy tone (distance takes the colour); painted small and softened
-      function farPlane(g, base, amp, seed, tone, k){
-        const R = makeRng(seed), f = 0.0026 + seed % 5 * 0.0006;
-        const fy = x => base - amp * noise1(x * f + seed) - amp * 0.4 * noise1(x * f * 3.1 + seed * 2) - (x < DW * 0.5 ? (0.5 - x / DW) : (x / DW - 0.5)) * amp * 1.5;
-        const cv = mkCanvas(DW / k, DH / k), c = cv.getContext('2d'); c.scale(1 / k, 1 / k);
-        c.fillStyle = rgb(tone); c.strokeStyle = rgb(tone); c.lineCap = 'round';
-        c.beginPath(); c.moveTo(-10, DH); for (let x = -10; x <= DW + 10; x += 14) c.lineTo(x, fy(x)); c.lineTo(DW + 10, DH); c.closePath(); c.fill();
-        for (let i = 0, n = Math.round(DW / 120); i < n; i++){
-          const x = (i + R()) * DW / n, y = fy(x) + 8, q = R(), s = 0.7 + R() * 0.9;
-          if (q < 0.3){                                        // a sea fan
-            for (let b = -4; b <= 4; b++){ c.lineWidth = 3.4 * s; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + b * 8 * s, y - 34 * s, x + b * 15 * s, y - (70 - Math.abs(b) * 7) * s); c.stroke(); }
-            c.lineWidth = 1.6 * s; for (let r0 = 1; r0 <= 4; r0++){ c.beginPath(); c.arc(x, y, 17 * r0 * s, Math.PI * 1.14, Math.PI * 1.86); c.stroke(); }
-          } else if (q < 0.5){                                 // a table coral
-            c.fillRect(x - 5 * s, y - 34 * s, 10 * s, 36 * s); c.beginPath(); c.ellipse(x, y - 36 * s, 46 * s, 9 * s, 0, 0, TAU); c.fill();
-          } else if (q < 0.75){                                // a coral head, a smaller one beside it
-            c.beginPath(); c.ellipse(x, y, 40 * s, 32 * s, 0, Math.PI, TAU); c.fill(); c.beginPath(); c.ellipse(x + 34 * s, y, 22 * s, 18 * s, 0, Math.PI, TAU); c.fill();
-          } else {                                             // staghorn
-            for (let b = -3; b <= 3; b++){ c.lineWidth = 5 * s; c.beginPath(); c.moveTo(x + b * 5 * s, y); c.lineTo(x + b * 15 * s, y - (52 - Math.abs(b) * 6) * s); c.stroke(); c.beginPath(); c.moveTo(x + b * 10 * s, y - 26 * s); c.lineTo(x + b * 10 * s + 12 * s, y - 46 * s); c.stroke(); }
-          }
-        }
-        g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(softCopy(cv, 1.6), 0, 0, DW, DH); g.restore();
-      }
-      function paintFar(g){
-        const w0 = waterAt(640);
-        farPlane(g, 668, 70, 3, mixc(mixc(w0, [8, 30, 84], 0.26), LIGHT, 0.05), 4);
-        g.fillStyle = lg(g, 0, 560, 0, 800, [[0, rgb(w0, 0)], [1, rgb(w0, 0.42)]]); g.fillRect(0, 560, DW, 240);      // water between the planes
-        farPlane(g, 712, 60, 8, mixc(w0, [8, 22, 66], 0.52), 3);
-        g.fillStyle = lg(g, 0, 620, 0, 820, [[0, rgb(w0, 0)], [1, rgb(w0, 0.3)]]); g.fillRect(0, 620, DW, 200);
-      }
-      const sandFront = x => 842 + 10 * noise1(x * 0.007 + 5) - 6 * Math.sin(x * 0.004);
       // the whole floor is painted ONCE into its own sheet; the picture takes it twice
-      // (behind the reef, then its front strip over the reef's feet) so no join shows
+      // (behind the reef, then its front strip over the reef's feet) so no join shows.
+      // World a's sand is golden; world b's is pale coral sand, lilac in its hollows
       const SAND_Y = 700; let sandL = null;
       function bakeSand(){
-        sandL = makeLayer(DW, DH - SAND_Y, LD); const g = sandL.cx, R = makeRng(41); g.translate(0, -SAND_Y);
-        g.fillStyle = lg(g, 0, 712, 0, DH, [[0, '#4C8DC6'], [0.1, '#7FAFD0'], [0.26, '#C6C8B4'], [0.55, '#E6D7AE'], [1, '#D7BE8C']]); g.fillRect(0, SAND_Y, DW, 200);
+        sandL = makeLayer(DW, DH - SAND_Y, LD); const g = sandL.cx, R = makeRng(isB ? 43 : 41); g.translate(0, -SAND_Y);
+        g.fillStyle = lg(g, 0, 712, 0, DH, isB ? [[0, '#3E8FBE'], [0.1, '#74B4CC'], [0.26, '#C2CFCB'], [0.55, '#ECE6DA'], [1, '#D9CEC8']]
+                                               : [[0, '#4C8DC6'], [0.1, '#7FAFD0'], [0.26, '#C6C8B4'], [0.55, '#E6D7AE'], [1, '#D7BE8C']]); g.fillRect(0, SAND_Y, DW, 200);
         texture(g, TX.noise, 'soft-light', 0.6, 1.8, 0, SAND_Y, DW, 200); texture(g, TX.grain, 'soft-light', 0.5, 0.7, 0, SAND_Y, DW, 200);
         for (let i = 0; i < 34; i++){                          // low dunes: a lit back, a shaded lee
           const k = Math.pow(R(), 0.7), x = R() * DW, y = 736 + k * 160, rx = (90 + R() * 170) * (0.5 + k), ry = (7 + R() * 9) * (0.4 + k);
@@ -791,18 +1034,30 @@
       // ══════════════════════════════════════════════════════════════════════
       // THE COMPOSITION — what grows where
       // ══════════════════════════════════════════════════════════════════════
-      const CORALS_FN = { brain: cBrain, table: cTable, stag: cStag, plate: cPlate, tube: cTube, barrel: cBarrel, bubble: cBubble, mush: cMush };
+      const CORALS_FN = { brain: cBrain, table: cTable, stag: cStag, plate: cPlate, tube: cTube, barrel: cBarrel, bubble: cBubble, mush: cMush,
+                          pillar: cPillar, elk: cElk, rose: cRose, finger: cFinger, vase: cVase, sun: cSun };
       const KCOL = { brain: [COR.gold, COR.olive, COR.rose, COR.green, COR.salmon], table: [[COR.brown, COR.lavender], [COR.olive, COR.yellow], [COR.teal, '#EAF2FF'], [COR.salmon, COR.rose]],
                      stag: [[COR.blue, '#EAF2FF'], [COR.cream, COR.lavender], [COR.gold, '#FFF6DC'], [COR.violet, COR.rose]], plate: [COR.orange, COR.green, COR.violet, COR.gold, COR.salmon],
-                     tube: [COR.yellow, COR.violet, COR.blue, COR.salmon], barrel: [COR.red, COR.brown, '#A8566A'], bubble: [COR.green, COR.cream, COR.rose], mush: [COR.rose, COR.cream, COR.olive] };
+                     tube: [COR.yellow, COR.violet, COR.blue, COR.salmon], barrel: [COR.red, COR.brown, '#A8566A'], bubble: [COR.green, COR.cream, COR.rose], mush: [COR.rose, COR.cream, COR.olive],
+                     pillar: ['#D2BE82', '#9FB06A', '#C9A070', '#6FB0A4'], elk: [['#D6A24C', '#FFF3D6'], ['#C98A5A', '#FFE7CF'], ['#B7B15A', '#F7F5C8']], rose: ['#7FB069', '#C9B458', '#B77FCB', '#5FA8A0'],
+                     finger: ['#E8A6C0', '#C9B3EA', '#F0D08A', '#9FD4C0'], vase: ['#4C8FE0', '#C0589A', '#8E62D2'], sun: [['#F08A2C', '#FFD84A'], ['#E8584A', '#FFB05A'], ['#F2B233', '#FFF08A']] };
       let CORALS = [], PLANTS = [], ANEMS = [], ROCKS = [];               // baked colonies (tap targets) · live swaying things · anemones
       // heroes: [kind, u across the mass, v down its face (0 crest … 1 sand), size, colour index]; live = a swaying sprite
-      const HERO_L = [['table', 0.14, 0, 1.25, 0], ['stag', 0.36, 0, 1.05, 0], ['fan', 0.5, 0.02, 1.0, 0, 'live'], ['table', 0.66, 0.1, 1.05, 3, '', 'station'], ['brain', 0.5, 0.3, 1.1, 0], ['tube', 0.22, 0.34, 0.95, 0], ['plate', 0.44, 0.42, 1.0, 0],
+      const HERO_L = isB
+        ? [['pillar', 0.15, 0, 1.3, 0], ['fan', 0.05, 0.05, 1.3, 4, 'live'], ['elk', 0.55, 0, 1.2, 0], ['fan', 0.46, 0.08, 1.15, 5, 'live'], ['rose', 0.3, 0.06, 1.05, 0], ['vase', 0.4, 0.3, 1.0, 0], ['sun', 0.2, 0.36, 0.95, 0],
+           ['finger', 0.7, 0.06, 1.0, 0], ['wire', 0.88, 0, 0.9, 0, 'live'], ['pillar', 0.62, 0.42, 0.8, 1], ['rose', 0.1, 0.5, 0.9, 1], ['elk', 0.34, 0.62, 0.8, 1], ['soft', 0.78, 0.4, 0.7, 4, 'live'], ['sun', 0.52, 0.66, 0.8, 1],
+           ['finger', 0.24, 0.76, 0.75, 1], ['vase', 0.9, 0.5, 0.7, 1], ['soft', 0.97, 0.7, 0.55, 5, 'live']]
+        : [['table', 0.14, 0, 1.25, 0], ['stag', 0.36, 0, 1.05, 0], ['fan', 0.5, 0.02, 1.0, 0, 'live'], ['table', 0.66, 0.1, 1.05, 3, '', 'station'], ['brain', 0.5, 0.3, 1.1, 0], ['tube', 0.22, 0.34, 0.95, 0], ['plate', 0.44, 0.42, 1.0, 0],
                       ['soft', 0.86, 0.34, 0.74, 0, 'live'], ['barrel', 0.8, 0.5, 0.85, 0], ['bubble', 0.06, 0.4, 0.8, 0], ['mush', 0.3, 0.62, 0.8, 0], ['whip', 0.04, 0.02, 0.8, 1, 'live'], ['brain', 0.12, 0.7, 0.9, 2],
                       ['plume', 0.58, 0.5, 0.7, 0, 'live'], ['soft', 0.97, 0.62, 0.58, 1, 'live']];
-      const HERO_R = [['octo', 0.09, 0, 1, 0], ['fan', 0.3, 0.02, 1.15, 1, 'live'], ['stag', 0.58, 0, 1.15, 2], ['table', 0.44, 0.06, 1.1, 1], ['table', 0.84, 0.02, 1.0, 2], ['brain', 0.2, 0.3, 1.0, 3], ['tube', 0.52, 0.36, 1.0, 1],
+      const HERO_R = isB
+        ? [['den', 0.03, 0.66, 1, 0], ['elk', 0.05, 0, 1.0, 1], ['fan', 0.26, 0, 1.3, 6, 'live'], ['rose', 0.44, 0, 1.1, 2], ['wire', 0.6, 0, 1.0, 1, 'live'], ['pillar', 0.78, 0, 1.2, 1], ['sun', 0.36, 0.1, 0.9, 2],
+           ['finger', 0.68, 0.24, 1.0, 2], ['vase', 0.9, 0.2, 1.0, 2], ['soft', 0.95, 0.02, 0.8, 4, 'live'], ['fan', 0.98, 0.38, 0.9, 4, 'live'], ['sun', 0.8, 0.5, 0.9, 0], ['elk', 0.66, 0.66, 0.8, 0],
+           ['rose', 0.9, 0.72, 0.85, 3], ['pillar', 0.58, 0.44, 0.7, 2], ['soft', 0.72, 0.8, 0.6, 5, 'live']]
+        : [['octo', 0.09, 0, 1, 0], ['fan', 0.3, 0.02, 1.15, 1, 'live'], ['stag', 0.58, 0, 1.15, 2], ['table', 0.44, 0.06, 1.1, 1], ['table', 0.84, 0.02, 1.0, 2], ['brain', 0.2, 0.3, 1.0, 3], ['tube', 0.52, 0.36, 1.0, 1],
                       ['plate', 0.72, 0.3, 1.05, 1], ['whip', 0.94, 0, 0.9, 0, 'live'], ['soft', 0.2, 0.22, 0.8, 2, 'live'], ['barrel', 0.36, 0.62, 0.9, 1], ['bubble', 0.62, 0.6, 0.8, 1], ['mush', 0.9, 0.44, 0.85, 1],
                       ['plume', 0.7, 0.12, 0.8, 1, 'live'], ['fan', 0.96, 0.4, 0.8, 2, 'live'], ['soft', 0.5, 0.78, 0.6, 3, 'live'], ['plate', 0.26, 0.64, 0.8, 2]];
+      const FILL_KINDS = isB ? ['pillar', 'elk', 'rose', 'finger', 'vase', 'sun', 'rose', 'finger', 'brain', 'tube', 'sun'] : ['brain', 'stag', 'plate', 'tube', 'bubble', 'mush', 'table', 'stag', 'brain'];
       function composeMass(M, fy, rocks, heroes, seed){
         const R = makeRng(seed), used = new Set(), queue = rocks.map(b => ({ key: b.y, rock: b })), sc = narrow ? 0.62 : 1;
         const nearest = (tx, ty) => { let best = null, bd = 1e9; for (const b of rocks){ if (used.has(b) || b.y > SAND - 24) continue; const d = (b.x - tx) * (b.x - tx) + (b.y - b.ry * 0.6 - ty) * (b.y - b.ry * 0.6 - ty); if (d < bd){ bd = d; best = b; } } return best; };
@@ -810,29 +1065,45 @@
           const tx = M.x0 + h[1] * (M.x1 - M.x0), top = fy(tx), b = nearest(tx, top + h[2] * (SAND - top)); if (!b) continue;
           used.add(b);
           if (h[0] === 'octo'){ OCTO.x = b.x; OCTO.y = b.y - b.ry * 0.78; continue; }
+          if (h[0] === 'den'){ DEN.x = b.x - b.rx * 0.34; DEN.y = b.y - b.ry * 0.3; DEN.on = true; continue; }      // world b: the moray's hole in the arch's leg (painted last; nothing grows over it)
           const ax = b.x, ay = b.y - b.ry * 0.66, s = h[3] * sc;
           if (h[5] === 'live') PLANTS.push({ k: h[0], c: h[4], x: ax, y: ay + 6, s, ph: R() * TAU });
           else { const pal = KCOL[h[0]][h[4] % KCOL[h[0]].length]; queue.push({ key: b.y + 0.01, coral: { k: h[0], x: ax, y: ay + 4, s, col: Array.isArray(pal) ? pal[0] : pal, tip: Array.isArray(pal) ? pal[1] : undefined, seed: 1 + Math.floor(R() * 1e9), tag: h[6] } }); }
         }
-        const kinds = ['brain', 'stag', 'plate', 'tube', 'bubble', 'mush', 'table', 'stag', 'brain'];
+        const kinds = FILL_KINDS;
         for (const b of rocks){                               // the smaller colonies that fill the rest of the reef
           if (used.has(b) || b.y > SAND - 20 || R() > 0.8) continue;
           const k = kinds[Math.floor(R() * kinds.length)], pal = KCOL[k][Math.floor(R() * KCOL[k].length)], s = (0.3 + R() * 0.3) * sc * Math.min(1.3, b.rx / 56);
+          if (DEN.on && Math.abs(b.x - DEN.x) < 84 * sc && b.y - b.ry * 0.64 > DEN.y - 34 * sc && b.y - b.ry * 0.64 < DEN.y + 110 * sc) continue;      // the moray's doorway is kept clear
           queue.push({ key: b.y + 0.01, coral: { k, x: b.x + (R() - 0.5) * b.rx * 0.5, y: b.y - b.ry * 0.64, s, col: Array.isArray(pal) ? pal[0] : pal, tip: Array.isArray(pal) ? pal[1] : undefined, seed: 1 + Math.floor(R() * 1e9) } });
         }
         return queue;
       }
-      function paintReef(B){
-        const g = B.g, size = narrow ? 46 : 64;
-        const rl = rockMass(LEFT.x0, LEFT.x1, leftY, 301, size), rr = rockMass(RIGHT.x0, RIGHT.x1, rightY, 302, size);
-        CORALS = []; PLANTS = []; ROCKS = rl.concat(rr);
-        const queue = composeMass(LEFT, leftY, rl, HERO_L, 11).concat(composeMass(RIGHT, rightY, rr, HERO_R, 12));
-        queue.sort((a, b) => a.key - b.key);
-        rockBacking(g, rl.concat(rr));
-        for (const q of queue){
+      // the reef is painted back to front from one sorted queue of boulders and colonies —
+      // so it can be painted a few at a time (the world we are not in is, in idle slices)
+      let RQ = null, RQi = 0;
+      function paintReef(B, until){                            // true when the reef is whole; false = call again (the clock passed `until`)
+        const g = B.g;
+        if (!RQ){
+          const size = narrow ? 46 : 64;
+          archAt(); DEN.on = false;
+          const rl = rockMass(LEFT.x0, LEFT.x1, leftY, isB ? 311 : 301, size), rr = rockMass(RIGHT.x0, RIGHT.x1, rightY, isB ? 312 : 302, size);
+          CORALS = []; PLANTS = []; ROCKS = rl.concat(rr);
+          RQ = composeMass(LEFT, leftY, rl, HERO_L, isB ? 21 : 11).concat(composeMass(RIGHT, rightY, rr, HERO_R, isB ? 22 : 12));
+          RQ.sort((a, b) => a.key - b.key); RQi = 0;
+          rockBacking(g, rl.concat(rr));
+        }
+        while (RQi < RQ.length){
+          const q = RQ[RQi++];
           if (q.rock) boulder(B, q.rock.x, q.rock.y, q.rock.rx, q.rock.ry, makeRng(q.rock.seed));
           else { const c = q.coral; CORALS_FN[c.k](B, c.x, c.y, c.s, c.col, makeRng(c.seed), c.tip); CORALS.push(c); }
+          if ((RQi & 3) === 0 && RQi < RQ.length && performance.now() >= until) return false;
         }
+        if (DEN.on){ const k = narrow ? 0.62 : 1;              // the moray's hole: a dark mouth in the rock, a worn lip under it
+          softEllipse(g, DEN.x, DEN.y, 36 * k, 27 * k, [8, 8, 30], 0.9); g.fillStyle = '#0A0A22'; g.beginPath(); g.ellipse(DEN.x, DEN.y, 22 * k, 17 * k, 0, 0, TAU); g.fill();
+          g.strokeStyle = 'rgba(190,180,210,0.34)'; g.lineWidth = 2.4 * k; g.beginPath(); g.ellipse(DEN.x, DEN.y + 1.5 * k, 23 * k, 18 * k, 0, 0.2, Math.PI - 0.2); g.stroke(); }
+        RQ = null;
+        return true;
       }
       // the light on the reef as a whole (painted INTO the reef's own pixels): its depths
       // darker, its sun side warmer, a still net of caustics on what faces up
@@ -844,40 +1115,32 @@
         r.restore();
         r.save(); r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgba(16,84,176,0.09)'; r.fillRect(0, 0, DW, DH); r.restore();      // the water's own colour over everything
       }
-      function paintPicture(g, e, m){
-        const B = { g, e: e || null, m: m || null };
-        if (location.hash.indexOf('corals') >= 0){             // a sheet of every coral, for looking closely
+      // debug sheets, by the page's hash: every coral (#corals, #corals2), every fish (#fish, #fish2), every
+      // swaying thing (#sway) — painted over the still instead of the reef; true if one was
+      me.sheet = function(g){
+        const B = { g, e: null, m: null }, h = location.hash, two = h.indexOf('2') >= 0;
+        if (h.indexOf('corals') >= 0){
           paintWater(g);
-          const kinds = Object.keys(CORALS_FN), cols = [COR.gold, COR.salmon, COR.blue, COR.orange, COR.yellow, COR.red, COR.green, COR.rose], R = makeRng(5);
+          const kinds = Object.keys(CORALS_FN).slice(two ? 8 : 0, two ? 14 : 8), cols = two ? ['#D2BE82', '#D6A24C', '#7FB069', '#E8A6C0', '#4C8FE0', '#F08A2C'] : [COR.gold, COR.salmon, COR.blue, COR.orange, COR.yellow, COR.red, COR.green, COR.rose], R = makeRng(5);
           g.fillStyle = 'rgba(8,40,100,0.55)'; g.fillRect(0, 0, DW, DH);
-          kinds.forEach((k, i) => { const x = 200 + (i % 4) * 400, y = 400 + Math.floor(i / 4) * 420; CORALS_FN[k](B, x, y, 1.9, cols[i], R); });
-          return;
+          kinds.forEach((k, i) => { const n = two ? 3 : 4, x = (two ? 280 : 200) + (i % n) * (two ? 520 : 400), y = 400 + Math.floor(i / n) * 420; CORALS_FN[k](B, x, y, two ? 1.75 : 1.9, cols[i], R); });
+          return true;
         }
-        if (location.hash.indexOf('fish') >= 0){               // a sheet of every fish
+        if (h.indexOf('fish') >= 0){
           paintWater(g); g.fillStyle = 'rgba(8,40,100,0.45)'; g.fillRect(0, 0, DW, DH);
-          Object.keys(FISH).forEach((k, i) => { g.save(); g.translate(210 + (i % 4) * 395, 190 + Math.floor(i / 4) * 270); g.scale(2.7, 2.7); paintFish(g, FISH[k], 0.9 + i, 0); g.restore(); });
-          return;
+          Object.keys(FISH).slice(two ? 12 : 0, two ? 24 : 12).forEach((k, i) => { g.save(); g.translate(210 + (i % 4) * 395, 190 + Math.floor(i / 4) * 270); g.scale(2.7, 2.7); paintFish(g, FISH[k], 0.9 + i, 0); g.restore(); });
+          return true;
         }
-        if (location.hash.indexOf('sway') >= 0){               // a sheet of every swaying thing
+        if (h.indexOf('sway') >= 0){
           paintWater(g);
           g.fillStyle = 'rgba(8,40,100,0.55)'; g.fillRect(0, 0, DW, DH);
-          const list = [['fan', 0], ['fan', 1], ['soft', 0], ['soft', 2], ['whip', 0], ['grass', 0], ['plume', 0], ['anemB', 0], ['anemB', 1]];
+          const list = two ? [['fan', 4], ['fan', 5], ['fan', 6], ['soft', 4], ['soft', 5], ['wire', 0], ['wire', 1], ['pen', 0], ['pen', 1], ['tube', 0]]
+                           : [['fan', 0], ['fan', 1], ['soft', 0], ['soft', 2], ['whip', 0], ['grass', 0], ['plume', 0], ['anemB', 0], ['anemB', 1]];
           list.forEach((k, i) => { const x = 170 + (i % 5) * 320, y = 430 + Math.floor(i / 5) * 430; g.save(); g.translate(x, y); g.scale(1.3, 1.3); paintSway(g, k[0], k[1], makeRng(40 + i)); if (k[0] === 'anemB') paintSway(g, 'anemF', k[1], makeRng(90 + i)); g.restore(); });
-          return;
+          return true;
         }
-        paintWater(g);
-        paintFar(g);
-        paintSand(B);
-        const reef = makeLayer(DW, DH, LD);
-        paintReef({ g: reef.cx, e: B.e, m: B.m });
-        lightReef(reef.cx);
-        g.drawImage(reef.cv, 0, 0, DW, DH);
-        // the reef's own shade on the sand at its feet, then the front of the floor over them
-        for (const M of [LEFT, RIGHT]){ const cx = (Math.max(0, M.x0) + Math.min(DW, M.x1)) / 2, w = (Math.min(DW, M.x1) - Math.max(0, M.x0)) / 2; softEllipse(g, cx, 846, w * 1.08, 30, [16, 30, 90], 0.5); }
-        paintSand(B, true);
-        for (const M of [LEFT, RIGHT]) for (let x = Math.max(-20, M.x0 + 30); x < Math.min(DW + 20, M.x1 - 20); x += 44) softEllipse(g, x, sandFront(x) + 7, 70, 13, [28, 34, 92], 0.24);
-        paintFloor(B);
-      }
+        return false;
+      };
 
       // ══════════════════════════════════════════════════════════════════════
       // THE FLOOR'S OWN THINGS — anemones, giant clams, the chest, sea stars,
@@ -886,7 +1149,32 @@
       // ══════════════════════════════════════════════════════════════════════
       const CLAMS = [], STARS = [], VENTS = [];
       const CHEST = { x: 0, y: 0, s: 1 }, STATION = { x: 0, y: 0 }, SIGN = { x: 0, y: 0, w: 168, h: 62, foot: 0 }, OCTO = { x: 0, y: 0, s: 1 }, HORSE = { x: 0, y: 0, s: 1 };
-      const CORAL_R = { brain: 62, table: 92, stag: 64, plate: 60, tube: 46, barrel: 46, bubble: 50, mush: 54 };      // tap radius
+      const DEN = { x: 0, y: 0 }, EELS = { x: 0, y: 0, s: 1 }, URN = { x: -9999, y: 0, s: 1 }, PENS = [];       // world b: the moray's hole, the garden eels' patch, the sunken jar, the sea pens
+      const CORAL_R = { brain: 62, table: 92, stag: 64, plate: 60, tube: 46, barrel: 46, bubble: 50, mush: 54, pillar: 56, elk: 72, rose: 74, finger: 56, vase: 54, sun: 54 };      // tap radius
+      const CORAL_T = { pillar: 150, elk: 126, vase: 112 };                                                           // tap height, where a colony stands taller than most (96)
+      // world b's sunken jar: an old amphora on its side, half in the sand, crusted, a home for somebody
+      function paintUrn(g){
+        const s = URN.s;
+        g.save(); g.translate(URN.x, URN.y); g.scale(s, s);
+        softEllipse(g, 8, 4, 84, 15, [40, 30, 70], 0.42);
+        g.rotate(-0.2);
+        const clay = lg(g, 0, -46, 0, 6, [[0, '#D89A6A'], [0.45, '#B86E48'], [1, '#6E3E34']]);
+        g.strokeStyle = '#8A5238'; g.lineWidth = 7; g.lineCap = 'round';                                                 // the far handle, the near one
+        g.beginPath(); g.moveTo(28, -40); g.bezierCurveTo(44, -60, 66, -50, 60, -30); g.stroke();
+        g.fillStyle = clay; g.beginPath(); g.moveTo(-70, -22); g.bezierCurveTo(-58, -56, 6, -60, 34, -40); g.bezierCurveTo(50, -36, 62, -36, 76, -40); g.lineTo(80, -6); g.bezierCurveTo(64, -8, 50, -6, 36, 0); g.bezierCurveTo(4, 14, -56, 10, -70, -22); g.closePath(); g.fill();
+        g.save(); g.clip();
+        texture(g, TX.grain, 'soft-light', 0.6, 0.7, -80, -64, 170, 84);
+        g.strokeStyle = 'rgba(70,30,24,0.4)'; g.lineWidth = 1.4; for (const x of [-40, -22, -2, 18]){ g.beginPath(); g.moveTo(x, -60); g.quadraticCurveTo(x - 9, -22, x + 2, 14); g.stroke(); }     // the potter's rings
+        g.fillStyle = 'rgba(255,236,200,0.5)'; g.beginPath(); g.ellipse(-22, -42, 30, 6, -0.14, 0, TAU); g.fill();
+        for (const p of [[-50, -8, 12, '#5EA69C'], [-8, -2, 15, '#8E6AD0'], [24, -34, 9, '#E08A3C'], [-34, -44, 8, '#D0607A']]){ g.fillStyle = rgb(p[3], 0.75); g.beginPath(); g.ellipse(p[0], p[1], p[2], p[2] * 0.55, 0.3, 0, TAU); g.fill(); }   // what has grown on it
+        g.restore();
+        g.fillStyle = '#B06A46'; g.beginPath(); g.ellipse(78, -23, 7, 18, 0, 0, TAU); g.fill();                                                                      // the mouth's rim, the dark inside
+        g.fillStyle = '#16102A'; g.beginPath(); g.ellipse(79, -23, 4.6, 14, 0, 0, TAU); g.fill();
+        g.strokeStyle = '#A2603E'; g.lineWidth = 7; g.beginPath(); g.moveTo(30, -4); g.bezierCurveTo(46, 14, 68, 8, 62, -10); g.stroke();
+        g.rotate(0.2);
+        g.fillStyle = lg(g, 0, -8, 0, 10, [[0, '#F0E9DC'], [1, '#D6CBC4']]); g.beginPath(); g.moveTo(-92, 8); g.quadraticCurveTo(-60, -12, -24, 0); g.quadraticCurveTo(10, -8, 40, 6); g.quadraticCurveTo(0, 12, -92, 8); g.closePath(); g.fill();   // the sand drifted against it
+        g.restore();
+      }
       function paintChestBody(g){
         const s = CHEST.s;
         g.save(); g.translate(CHEST.x, CHEST.y); g.scale(s, s);
@@ -902,7 +1190,37 @@
         for (const p of [[-58, 3], [-50, 6], [56, 4], [22, 6]]){ g.fillStyle = '#B8862C'; g.beginPath(); g.ellipse(p[0], p[1] + 1, 5, 2.4, 0, 0, TAU); g.fill(); g.fillStyle = '#FFE27A'; g.beginPath(); g.ellipse(p[0], p[1], 5, 2.4, 0, 0, TAU); g.fill(); }
         g.restore();
       }
+      // world b's floor: coral heads on pale sand, the sunken jar, sea pens and tube
+      // anemones (swaying), cushion stars, urchins, the garden eels' patch
+      function paintFloorB(B){
+        const g = B.g, R = makeRng(78), a = LEFT.x1 - 30, b = RIGHT.x0 + 30, cx = u => a + (b - a) * u;
+        ANEMS = []; CLAMS.length = 0; STARS.length = 0; PENS.length = 0;
+        const F = narrow
+          ? { urn: [DW * 0.8, 880, 0.52], star: [[DW * 0.16, 888, 0.6, 1], [DW * 0.56, 892, 0.56, 3]], urch: [[DW * 0.7, 866, 0.6]], eels: [DW * 0.4, 880, 0.6],
+              pen: [[DW * 0.08, 872, 0.42, 0], [DW * 0.93, 868, 0.4, 2]], tube: [[DW * 0.5, 866, 0.34, 0]], head: [] }
+          : { urn: [cx(0.62), 814, 0.9], star: [[cx(0.34), 886, 0.9, 1], [cx(0.66), 880, 0.8, 3], [cx(0.95), 888, 0.85, 4], [cx(0.5), 848, 0.6, 2]], urch: [[cx(0.3), 842, 0.8], [cx(0.02), 876, 1]], eels: [cx(0.42), 782, 0.74],
+              pen: [[cx(0.08), 846, 0.62, 0], [cx(0.76), 852, 0.5, 1], [cx(0.93), 868, 0.6, 2]], tube: [[cx(0.2), 834, 0.5, 0], [cx(0.86), 826, 0.46, 1]],
+              head: [[cx(0.22), 800, 0.5, 'rose', 0], [cx(0.84), 796, 0.5, 'finger', 1]] };
+        for (const h of F.head){
+          softEllipse(g, h[0] + 6, h[1] + 4, 70 * h[2] * 2, 16 * h[2] * 2, [30, 34, 90], 0.34);
+          boulder(B, h[0], h[1] - 14 * h[2] * 2, 56 * h[2] * 2, 30 * h[2] * 2, makeRng(950 + h[0] | 0));
+          const pal = KCOL[h[3]][h[4] % KCOL[h[3]].length], c = { k: h[3], x: h[0], y: h[1] - 30 * h[2] * 2, s: h[2], col: Array.isArray(pal) ? pal[0] : pal, tip: Array.isArray(pal) ? pal[1] : undefined, seed: 540 + h[0] | 0 };
+          CORALS_FN[c.k](B, c.x, c.y, c.s, c.col, makeRng(c.seed), c.tip); CORALS.push(c);
+        }
+        for (const u of F.urch) cUrchin(B, u[0], u[1], u[2], R);
+        F.star.forEach(s => { cStar(B, s[0], s[1], s[2], [COR.blue, COR.orange, '#B45CA8', '#E8C84A', COR.red][s[3]], R); STARS.push({ x: s[0], y: s[1], s: s[2], kick: 0 }); });
+        URN.x = F.urn[0]; URN.y = F.urn[1]; URN.s = F.urn[2]; paintUrn(g);
+        // the garden eels' patch (the rig paints each burrow's rim of thrown-up sand itself); a soft shade under the colony
+        EELS.x = F.eels[0]; EELS.y = F.eels[1]; EELS.s = F.eels[2];
+        softEllipse(g, EELS.x, EELS.y + 4, 96 * EELS.s, 20 * EELS.s, [60, 54, 110], 0.16);
+        for (const p of F.pen){ softEllipse(g, p[0] + 3, p[1] + 2, 30 * p[2], 7 * p[2], [40, 34, 90], 0.36); PLANTS.push({ k: 'pen', c: p[3], x: p[0], y: p[1], s: p[2], ph: R() * TAU }); PENS.push({ x: p[0], y: p[1], s: p[2] }); }
+        for (const p of F.tube){ softEllipse(g, p[0] + 4, p[1] + 2, 60 * p[2], 10 * p[2], [40, 34, 90], 0.36); PLANTS.push({ k: 'tube', c: p[3], x: p[0], y: p[1], s: p[2], ph: R() * TAU }); }
+        VENTS.length = 0; VENTS.push({ x: URN.x + 76 * URN.s, y: URN.y - 40 * URN.s }); for (const c of CORALS) if ((c.k === 'vase' || c.k === 'tube') && c.s > 0.6 && VENTS.length < 5) VENTS.push({ x: c.x, y: c.y - 100 * c.s });
+        // no cleaning station, chest or anemone here: their anchors stand well off the stage
+        STATION.x = -9999; STATION.y = -9999; SIGN.x = -9999; SIGN.y = -9999; CHEST.x = -9999; CHEST.y = -9999; HORSE.x = -9999; OCTO.x = -9999;
+      }
       function paintFloor(B){
+        if (isB){ paintFloorB(B); return; }
         const g = B.g, R = makeRng(77), a = LEFT.x1 - 30, b = RIGHT.x0 + 30, cx = u => a + (b - a) * u;
         ANEMS = []; CLAMS.length = 0; STARS.length = 0;
         const F = narrow
@@ -929,7 +1247,8 @@
         const st = CORALS.find(c => c.tag === 'station') || CORALS.find(c => c.k === 'table') || CORALS[0], k = narrow ? 0.62 : 1;
         STATION.x = st.x; STATION.y = st.y - 52 * st.s;
         SIGN.w = 150 * k; SIGN.h = 54 * k; SIGN.x = clamp(STATION.x - SIGN.w / 2 - 30 * st.s, 6, DW - SIGN.w - 6); SIGN.y = Math.max(70, STATION.y - 128 * k); SIGN.foot = STATION.y + 6;
-        const gr = F.grass[narrow ? 1 : 5];        // the seahorse's blade: clear of every tap target HORSE.s = narrow ? 0.62 : 0.85; HORSE.x = gr[0] + 34 * HORSE.s; HORSE.y = gr[1] - 54 * HORSE.s;
+        const gr = F.grass[narrow ? 1 : 5];        // the seahorse's blade: clear of every tap target
+        HORSE.s = narrow ? 0.62 : 0.85; HORSE.x = gr[0] + 34 * HORSE.s; HORSE.y = gr[1] - 54 * HORSE.s;
         OCTO.s = narrow ? 0.56 : 0.8;
       }
       // ── what moves by itself on the floor: the giant clams (they gape slowly; a
@@ -975,69 +1294,122 @@
       }
 
       // ══════════════════════════════════════════════════════════════════════
-      // BAKING — everything still is painted once: the picture (opaque), the
-      // night's own light (emissive, half size), where moving light may fall
-      // (mask, quarter size), two blurred foreground corners
+      // BAKING — everything still is painted once, in STAGES, into this world's
+      // own layers: the reef (rock and colonies, lit), its SILHOUETTE (what the
+      // other world sees of it), the sand sheet, the floor (the reef's shade, the
+      // front of the sand, the floor's things), the night's own light (emissive,
+      // half size), where moving light may fall (mask, quarter size), two blurred
+      // foreground corners. The still picture itself is composed from these by
+      // composeStill (further down) — one opaque layer, shared by both worlds.
+      // The first stage is always run at once (both silhouettes are needed for
+      // either still); the world we are not in finishes its stages in idle slices.
       // ══════════════════════════════════════════════════════════════════════
-      let bgL = null, glowL = null, maskL = null, litL = null, frontA = null, frontB = null;
+      let litL = null, frontA = null, frontB = null;
       const LIT_TOP = 230, FRONT_W = 380, FRONT_H = 250;
-      function bakePicture(){
-        const t0 = performance.now();
-        bgL = makeLayer(DW, DH, LD, true); glowL = makeLayer(DW, DH, LD * 0.5); maskL = makeLayer(DW, DH, LD * 0.25);
-        paintPicture(bgL.cx, glowL.cx, maskL.cx);
-        // the glow: the sharp lights over their own soft halo
-        { const sharp = mkCanvas(glowL.cv.width, glowL.cv.height); sharp.getContext('2d').drawImage(glowL.cv, 0, 0);
-          const g = glowL.cx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, glowL.cv.width, glowL.cv.height);
-          g.globalAlpha = 0.9; g.drawImage(softCopy(sharp, 7), 0, 0); g.globalAlpha = 0.8; g.drawImage(softCopy(sharp, 3), 0, 0); g.globalAlpha = 1; g.drawImage(sharp, 0, 0); g.restore(); }
-        litL = makeLayer(DW, DH - LIT_TOP, LD * 0.5);
-        // the foreground: corals close to the eye, dark against the light and out of focus
-        const corner = flip => {
-          const L0 = makeLayer(FRONT_W, FRONT_H, LD * 0.6), f = L0.cx, R = makeRng(flip ? 91 : 92), B = { g: f, e: null, m: null };
-          if (flip){ f.translate(FRONT_W, 0); f.scale(-1, 1); }
-          f.fillStyle = '#20264E'; f.beginPath(); f.moveTo(-10, FRONT_H + 6); f.lineTo(-10, 150); f.bezierCurveTo(60, 132, 130, 176, 200, 212); f.bezierCurveTo(260, 232, 320, 242, FRONT_W + 6, FRONT_H + 6); f.closePath(); f.fill();
-          cStag(B, 84, 178, 1.1, COR.violet, R, COR.rose); cTube(B, 18, 196, 0.9, COR.blue, R); cPlate(B, 190, 232, 0.8, COR.magenta, R); cBubble(B, 280, 246, 0.7, COR.teal, R);
-          f.setTransform(L0.dpr, 0, 0, L0.dpr, 0, 0); f.globalCompositeOperation = 'source-atop';
-          f.fillStyle = lg(f, 0, 0, 0, FRONT_H, [[0, 'rgba(10,24,84,0.56)'], [1, 'rgba(6,14,58,0.84)']]); f.fillRect(0, 0, FRONT_W, FRONT_H);
-          f.globalCompositeOperation = 'source-over';
-          const soft = softCopy(L0.cv, 2.6), out = mkCanvas(L0.cv.width, L0.cv.height); out.getContext('2d').drawImage(soft, 0, 0);
-          return { cv: out };
-        };
-        frontA = corner(false); frontB = corner(true);
-        perf.bakes++; perf.bakeMs = performance.now() - t0;
+      // what the other world sees of this one: the reef's own outline and its plants at
+      // rest, in the one tone distance leaves, with a breath of the reef's modelling kept
+      // this world's STANDING SHAPE in its own colours: the reef layer and every plant at rest
+      // (the silhouette is cut out of exactly this; the tests hold the far reef against it)
+      function drawShape(c){
+        c.drawImage(me.reefL.cv, 0, 0, DW, DH);
+        for (const p of PLANTS){
+          const sz = SWAY_SIZE[p.k], b = SWAYB[p.k + p.c];
+          if (b){ const f = SWAY_N >> 1; c.drawImage(b.cv, (f % b.cols) * b.cw, Math.floor(f / b.cols) * b.ch, b.cw, b.ch, p.x - b.uw * p.s / 2, p.y - b.uh * p.s + 2 * p.s, b.uw * p.s, b.uh * p.s); }     // its book's middle frame: the plant at rest
+          else c.drawImage(swaySrc(p.k, p.c).cv, p.x - sz[0] * p.s / 2, p.y - sz[1] * p.s + 2 * p.s, sz[0] * p.s, sz[1] * p.s);
+        }
       }
-      function drawFront(g){
-        const s = narrow ? 0.4 : 1, w = FRONT_W * s, h = FRONT_H * s;
-        g.drawImage(frontA.cv, -8, DH - h + 6, w, h); g.drawImage(frontB.cv, DW - w + 8, DH - h + 6, w, h); perf.blits += 2; perf.area += 2 * w * h;
+      me.drawShape = drawShape;
+      function bakeSil(){                                      // one plant's sprite per call (the same sprite its sway book is made of); then the silhouette itself: true
+        for (const p of PLANTS) if (!SWAYB[p.k + p.c] && !SWAY[p.k + p.c]){ swaySrc(p.k, p.c); return false; }
+        const k = LD * 0.5, S0 = makeLayer(DW, DH, k), c = S0.cx, tone = isB ? farTone() : mixc(waterAt(640), [10, 14, 64], 0.66);       // (world a is seen through world b's paler, greener water: its tone is deeper, to stand as clearly)
+        drawShape(c);
+        c.globalCompositeOperation = 'source-in'; c.fillStyle = lg(c, 0, 220, 0, 860, [[0, rgb(mixc(tone, LIGHT, 0.12))], [1, rgb(tone)]]); c.fillRect(0, 0, DW, DH);
+        c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.13; c.drawImage(me.reefL.cv, 0, 0, DW, DH);
+        // a reef runs on past the picture's sides; seen small and far its two ends must not be straight cuts — they melt into the blue
+        c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; const m = DW * SIL_EDGE();
+        const melt = (x0, x1) => lg(c, x0, 0, x1, 0, [[0, 'rgba(0,0,0,1)'], [0.25, 'rgba(0,0,0,0.84)'], [0.5, 'rgba(0,0,0,0.5)'], [0.75, 'rgba(0,0,0,0.16)'], [1, 'rgba(0,0,0,0)']]);
+        c.fillStyle = melt(0, m); c.fillRect(-2, 0, m + 2, DH);
+        c.fillStyle = melt(DW, DW - m); c.fillRect(DW - m, 0, m + 2, DH);
+        c.globalCompositeOperation = 'source-over';
+        me.silL = S0;
+        return true;
+      }
+      // the foreground: corals close to the eye, dark against the light and out of focus
+      function corner(flip){
+        const L0 = makeLayer(FRONT_W, FRONT_H, LD * 0.6), f = L0.cx, R = makeRng((flip ? 91 : 92) + (isB ? 10 : 0)), B = { g: f, e: null, m: null };
+        if (flip){ f.translate(FRONT_W, 0); f.scale(-1, 1); }
+        f.fillStyle = isB ? '#1E2248' : '#20264E'; f.beginPath(); f.moveTo(-10, FRONT_H + 6); f.lineTo(-10, 150); f.bezierCurveTo(60, 132, 130, 176, 200, 212); f.bezierCurveTo(260, 232, 320, 242, FRONT_W + 6, FRONT_H + 6); f.closePath(); f.fill();
+        if (isB){ cElk(B, 80, 180, 1.0, '#C98A5A', R, '#FFE7CF'); cFinger(B, 16, 198, 0.9, '#C9B3EA', R); cRose(B, 196, 236, 0.76, '#5FA8A0', R); cSun(B, 286, 248, 0.7, '#F08A2C', R, '#FFD84A'); }
+        else { cStag(B, 84, 178, 1.1, COR.violet, R, COR.rose); cTube(B, 18, 196, 0.9, COR.blue, R); cPlate(B, 190, 232, 0.8, COR.magenta, R); cBubble(B, 280, 246, 0.7, COR.teal, R); }
+        f.setTransform(L0.dpr, 0, 0, L0.dpr, 0, 0); f.globalCompositeOperation = 'source-atop';
+        f.fillStyle = lg(f, 0, 0, 0, FRONT_H, [[0, 'rgba(10,24,84,0.56)'], [1, 'rgba(6,14,58,0.84)']]); f.fillRect(0, 0, FRONT_W, FRONT_H);
+        f.globalCompositeOperation = 'source-over';
+        const soft = softCopy(L0.cv, 2.6), out = mkCanvas(L0.cv.width, L0.cv.height); out.getContext('2d').drawImage(soft, 0, 0);
+        return { cv: out };
+      }
+      // the steps. Each does a bounded piece of work and says whether it is finished;
+      // NEAR is what being IN this world needs, SIL what being seen from the other does
+      const STEPS = {
+        reef(until){                                           // the reef under its own light; the night's light and the light mask begin here
+          if (!me.painting){ me.painting = true; me.glowL = makeLayer(DW, DH, LD * 0.5); me.maskL = makeLayer(DW, DH, LD * 0.25); me.reefL = makeLayer(DW, DH, LD); me.floorL = null; me.silL = null; RQ = null; }
+          if (!paintReef({ g: me.reefL.cx, e: me.glowL.cx, m: me.maskL.cx }, until)) return false;
+          lightReef(me.reefL.cx); me.painting = false;
+          return true;
+        },
+        sand(){ bakeSand(); sandL.w = DW; sandL.ld = LD; return true; },
+        floor(){                                               // the floor: the reef's shade at its feet, the front of the sand over them, the floor's things
+          const F = makeLayer(DW, DH - FLOOR_Y, LD), g = F.cx, B = { g, e: me.glowL.cx, m: me.maskL.cx };
+          g.translate(0, -FLOOR_Y);
+          sandPath(B.m, sandTop); B.m.fillStyle = 'rgba(255,255,255,0.9)'; B.m.fill();
+          for (const M of [LEFT, RIGHT]){ const cx = (Math.max(0, M.x0) + Math.min(DW, M.x1)) / 2, w = (Math.min(DW, M.x1) - Math.max(0, M.x0)) / 2; softEllipse(g, cx, 846, w * 1.08, 30, [16, 30, 90], 0.5); }
+          paintSand(B, true);
+          for (const M of [LEFT, RIGHT]) for (let x = Math.max(-20, M.x0 + 30); x < Math.min(DW + 20, M.x1 - 20); x += 44) softEllipse(g, x, sandFront(x) + 7, 70, 13, [28, 34, 92], 0.24);
+          paintFloor(B);
+          me.floorL = F;
+          return true;
+        },
+        glow(){                                                // the glow: the sharp lights over their own soft halo; the caustics' layer
+          const G = me.glowL, sharp = mkCanvas(G.cv.width, G.cv.height); sharp.getContext('2d').drawImage(G.cv, 0, 0);
+          const g = G.cx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, G.cv.width, G.cv.height);
+          g.globalAlpha = 0.9; g.drawImage(softCopy(sharp, 7), 0, 0); g.globalAlpha = 0.8; g.drawImage(softCopy(sharp, 3), 0, 0); g.globalAlpha = 1; g.drawImage(sharp, 0, 0); g.restore();
+          litL = makeLayer(DW, DH - LIT_TOP, LD * 0.5);
+          return true;
+        },
+        corners(){ if (!frontA) frontA = corner(false); else frontB = corner(true); return !!frontB; },      // the foreground corners
+        sil(){ return bakeSil(); },                            // the silhouette (after the reef; the floor's own plants join it if the floor is there by then)
+      };
+      const NEAR = ['reef', 'sand', 'floor', 'glow', 'corners'], SIL = ['reef', 'sil'], done = {};
+      me.rebake = () => { for (const k in STEPS) done[k] = false; me.painting = false; RQ = null; frontA = frontB = null; me.silL = null; };
+      // make what a list of steps makes, as far as `ms` of work allows (leave it out: all of it, now); true when it is all made
+      function make(list, ms){
+        const until = ms === undefined ? Infinity : performance.now() + ms;
+        for (const k of list){
+          while (!done[k]){
+            const t = performance.now(); done[k] = STEPS[k](until); stepMs[ID + '.' + k] = (stepMs[ID + '.' + k] || 0) + performance.now() - t;
+            if (performance.now() >= until) break;
+          }
+          if (!done[k] || performance.now() >= until) break;
+        }
+        return list.every(k => done[k]);
+      }
+      me.makeNear = ms => make(NEAR, ms); me.makeSil = ms => make(SIL, ms);
+      me.nearDone = () => NEAR.every(k => done[k]); me.silDone = () => SIL.every(k => done[k]);
+      me.baked = () => me.nearDone() && me.silDone();
+      me.rebake();
+      me.drawSandBack = (g, a) => { g.save(); sandPath(g, sandTop); g.clip(); g.globalAlpha = a; g.drawImage(sandL.cv, 0, SAND_Y, DW, DH - SAND_Y); g.restore(); };
+      // k = how much of them shows (1 except on a journey: they sink away as we leave)
+      function drawFront(g, k){
+        const s = narrow ? 0.4 : 1, w = FRONT_W * s, h = FRONT_H * s, dy = (1 - k) * h * 0.7;
+        if (k < 1) g.globalAlpha = k;
+        g.drawImage(frontA.cv, -8 - (1 - k) * 60, DH - h + 6 + dy, w, h); g.drawImage(frontB.cv, DW - w + 8 + (1 - k) * 60, DH - h + 6 + dy, w, h); perf.blits += 2; perf.area += 2 * w * h;
+        g.globalAlpha = 1;
       }
 
       // ══════════════════════════════════════════════════════════════════════
-      // THE LIVING LIGHT — rays that breathe, caustics that crawl over the reef
-      // and the sand (and only there), the hour's gradient
+      // THE LIVING LIGHT of one world — caustics that crawl over its reef and its
+      // sand (and only there). The sun's rays and the hour's gradient belong to
+      // the sea, not to a world: they are with THE FRAME, further down.
       // ══════════════════════════════════════════════════════════════════════
-      const RAY = [mkCanvas(256, 256), mkCanvas(256, 256)], gradeL = makeLayer(4, 64, 1);
-      function bakeRays(){                                     // two different fans; the frame cross-fades between them
-        const col = mixc([255, 255, 244], [255, 196, 120], L.warm), cs = (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0);
-        for (let i = 0; i < 2; i++){
-          const tmp = mkCanvas(128, 128), g = tmp.getContext('2d'), R = makeRng(200 + i * 17);
-          for (let k = 0; k < 13; k++){
-            const a = 0.42 + (k + R() * 0.8) / 13 * 1.4, wd = 0.014 + R() * R() * 0.06, l = 120 + R() * 60, al = 0.3 + R() * 0.5;
-            g.fillStyle = lg(g, 30, -8, 30 + Math.cos(a) * l, -8 + Math.sin(a) * l, [[0, 'rgba(' + cs + ',' + al + ')'], [0.4, 'rgba(' + cs + ',' + al * 0.55 + ')'], [1, 'rgba(' + cs + ',0)']]);
-            g.beginPath(); g.moveTo(30, -8); g.lineTo(30 + Math.cos(a - wd) * l, -8 + Math.sin(a - wd) * l); g.lineTo(30 + Math.cos(a + wd) * l, -8 + Math.sin(a + wd) * l); g.closePath(); g.fill();
-          }
-          const c = RAY[i].getContext('2d'); c.clearRect(0, 0, 256, 256); c.imageSmoothingQuality = 'high'; c.drawImage(softCopy(tmp, 2), 0, 0, 256, 256);
-        }
-      }
-      function drawRays(g, t, night){
-        if (Q === 0) return;
-        const k = night ? L.moon * 0.5 : L.ray; if (k <= 0.02) return;
-        const w = Math.min(DW * 1.05, 1500), h = 860, x0 = SUN.x - w * (30 / 128), sway = Math.sin(t * 0.17) * 18;
-        g.save(); g.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < (Q === 2 ? 2 : 1); i++){
-          g.globalAlpha = k * (night ? 0.16 : 0.2) * (0.55 + 0.45 * Math.sin(t * 0.43 + i * Math.PI));
-          g.drawImage(RAY[i], x0 + (i ? -sway : sway), -50, w, h); perf.blits++; perf.area += Math.min(w, DW) * h;
-        }
-        g.restore();
-      }
       // moving caustics: the caustic tile scrolled twice into a half-size layer, cut by
       // the mask so the light lands only on the reef's upturned faces and the sand
       let litFrame = 0;
@@ -1049,19 +1421,14 @@
           c.globalAlpha = p ? 0.6 : 0.9;
           for (let x = -ox; x < DW; x += tw) for (let y = LIT_TOP - oy; y < DH; y += th) c.drawImage(TX.caust, x, y, tw, th);
         }
-        c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(maskL.cv, 0, 0, DW, DH);
+        c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(me.maskL.cv, 0, 0, DW, DH);
         c.globalCompositeOperation = 'source-over';
       }
-      function drawLit(g, t){
-        if (Q === 0 || L.day < 0.2) return;
+      function drawLit(g, t, k){                               // k = how much of this world shows (1 except on a journey)
+        if (Q === 0 || L.day < 0.2 || k <= 0.02) return;
         if ((litFrame++ % (Q === 2 ? 2 : 4)) === 0) updateLit(t);
-        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.2 * clamp01((L.day - 0.2) * 1.5);
+        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.2 * clamp01((L.day - 0.2) * 1.5) * k;
         g.drawImage(litL.cv, 0, LIT_TOP, DW, DH - LIT_TOP); g.restore(); perf.blits++; perf.area += DW * (DH - LIT_TOP) * 0.5;
-      }
-      function paintGrade(){
-        const g = gradeL.cx; g.setTransform(1, 0, 0, 1, 0, 0);
-        g.fillStyle = lg(g, 0, 0, 0, 64, [[0, rgb(L.ovT)], [0.5, rgb(mixc(L.ovT, L.ovB, 0.6))], [1, rgb(L.ovB)]]); g.fillRect(0, 0, 4, 64);
-        bakeRays();
       }
 
       // ── the swaying things on screen: each sprite painted once, then SWAY_N bent
@@ -1069,12 +1436,18 @@
       //    its height); a plant is one plain blit of the frame the swell picks
       const SWAY = {}, SWAYB = {}, SWAY_N = 15;
       let swayBudget = 0;                                      // at most one sway book is built per frame
+      // a plant's sprite, painted once: its sway book is made of it, and the world's silhouette uses it (whichever comes first paints it)
+      function swaySrc(kind, c){
+        const key = kind + c; if (SWAY[key]) return SWAY[key];
+        const sz = SWAY_SIZE[kind], src = makeLayer(sz[0], sz[1], LD);
+        src.cx.translate(sz[0] / 2, sz[1] - 2); paintSway(src.cx, kind, c, makeRng(kind.length * 31 + c * 7 + 5));
+        return (SWAY[key] = src);
+      }
       function swayBook(kind, c){
         const key = kind + c; if (SWAYB[key]) return SWAYB[key];
         if (swayBudget <= 0) return null;
         swayBudget--;
-        const sz = SWAY_SIZE[kind], w = sz[0], h = sz[1], src = makeLayer(w, h, LD), g0 = src.cx;
-        g0.translate(w / 2, h - 2); paintSway(g0, kind, c, makeRng(kind.length * 31 + c * 7 + 5));
+        const sz = SWAY_SIZE[kind], w = sz[0], h = sz[1], src = swaySrc(kind, c); delete SWAY[key];
         const A = SWAY_AMP[kind], ap = Math.ceil(A * LD), sw = src.cv.width, sh = src.cv.height, cw = sw + ap * 2, ch = sh;
         const cols = Math.max(1, Math.min(SWAY_N, Math.floor(2040 / cw))), rows = Math.ceil(SWAY_N / cols);
         const cv = mkCanvas(cols * cw, rows * ch), g = cv.getContext('2d');
@@ -1141,7 +1514,7 @@
           if (f > 0.04){ g.globalAlpha = a0 * f; g.drawImage(b.cv, (k2 % b.cols) * b.cw, Math.floor(k2 / b.cols) * b.ch, b.cw, b.ch, b.x0, b.y0, b.uw, b.uh); g.globalAlpha = a0; perf.blits++; perf.area += b.uw * b.uh * u * u * Math.abs(fx); }
         }
       }
-      const baseT = g => g.setTransform(BT, 0, 0, BT, BX, BY);
+      // (baseT, the frame's base transform, is with THE FRAME: on a journey it also carries the zoom)
 
       // ══════════════════════════════════════════════════════════════════════
       // THE REEF FISH — one painter, the species as data (q42). Unit space: the
@@ -1213,6 +1586,9 @@
           g.strokeStyle = sp.streamer; g.lineCap = 'round'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, -bh - 14); g.bezierCurveTo(-8, -bh - 30, -26, -bh - 34 + fl * 2, -42, -bh - 26 + fl * 3); g.stroke();
           g.lineWidth = 1; g.beginPath(); g.moveTo(-41, -bh - 26.5 + fl * 3); g.quadraticCurveTo(-56, -bh - 18 + fl * 5, -64, -bh - 4 + fl * 7); g.stroke();
         }
+        if (sp.spike){                                         // the firefish's long first ray, flicking
+          g.strokeStyle = sp.spike; g.lineCap = 'round'; g.lineWidth = 1.9; g.beginPath(); g.moveTo(16, -bh + 1); g.quadraticCurveTo(13 + fl * 2, -bh - 14, 5 + fl * 5, -bh - 27); g.stroke();
+        }
         { const yb = botAt(sp, 12), c = sp.pelv || (sp.anal ? sp.anal.col : sp.mid);
           g.fillStyle = rgb(c, 0.94); g.beginPath(); g.moveTo(15, yb - 3); g.quadraticCurveTo(9, yb + 11, -3, yb + 13 + fl); g.quadraticCurveTo(3, yb + 3, 4, yb - 3); g.closePath(); g.fill(); }
         // the body: its own colours from back to belly, its markings, then the light
@@ -1276,6 +1652,33 @@
                    dorsal: { a: 22, b: -30, h: 5, tip: 2, k: 'low', col: '#4A96E6' }, anal: { a: -4, b: -30, h: 4, tip: 2, k: 'low', col: '#BFE0FA' }, tail: { k: 'fork', l: 22, h: 14, col: '#58A6EE', rim: '#18305A', rw: 3 } },
         wrasse:  { len: 62,  bh: 10, bl: 9.5, px: 10, hu: [44, 0.56], hl: [44, 0.5], back: '#7CC8FF', mid: '#EAF6FF', belly: '#FFFFFF', iris: '#3A3A50', pat: 'wrasse', pect: '#CFE8FF', ey: -2, er: 3.4,
                    dorsal: { a: 26, b: -32, h: 4.4, tip: 1, k: 'low', col: '#5AB0FF' }, anal: { a: -6, b: -32, h: 3.6, tip: 1, k: 'low', col: '#BFE0FF' }, tail: { k: 'fan', l: 18, h: 10, col: '#14182C', marg: '#4AA0FF', mw: 3 } },
+        // ── world b's fish: the mandarinfish, the clown triggerfish, the powder-blue tang, the foxface, the flame
+        //    angelfish, the copperband butterflyfish, the yellow boxfish, the Banggai cardinalfish, the blue
+        //    damselfish, the far jacks, the firefish, the coral grouper
+        mandarin:{ len: 58,  bh: 19, bl: 18, px: 12, hu: [48, 0.8],  hl: [47, 0.74], back: '#1E7AD8', mid: '#2A9AE0', belly: '#F0A23C', iris: '#E8452A', pat: 'mandarin', pect: '#2AB4E0', pelv: '#F08A2C', er: 5,
+                   dorsal: { a: 26, b: -30, h: 16, tip: 8, k: 'two', col: '#F08A2C', rim: '#1E4AC8', rw: 1.6 }, anal: { a: 2, b: -30, h: 12, tip: 6, col: '#2A8AE0', rim: '#F0A23C', rw: 1.4 }, tail: { k: 'fan', l: 24, h: 18, col: '#F08A2C', rim: '#1E4AC8', rw: 3 } },
+        trigger: { len: 120, bh: 30, bl: 31, px: 4,  hu: [42, 0.5],  hl: [42, 0.56], ny: 3, back: '#14141E', mid: '#16161F', belly: '#101018', iris: '#E8B43A', pat: 'trigger', pect: '#D8D2A0', ex: 26, ey: -13, er: 4.2, sheen: 0.24,
+                   dorsal: { a: 4, b: -32, h: 13, tip: 2, k: 'low', col: '#E8E0A8', rim: '#16161F', rw: 1.4 }, anal: { a: -4, b: -32, h: 12, tip: 2, k: 'low', col: '#E8E0A8', rim: '#16161F', rw: 1.4 }, tail: { k: 'trunc', l: 24, h: 17, col: '#F0D84A', marg: '#14141E', mw: 5, rim: '#14141E', rw: 3 } },
+        powder:  { len: 90,  bh: 31, bl: 29, px: 4,  hu: [40, 0.36], hl: [40, 0.4],  ny: 2, back: '#2E86E8', mid: '#48A2F2', belly: '#6ABAF6', iris: '#2A2030', pat: 'powder', pect: '#FFD83A', sheen: 0.5,
+                   dorsal: { a: 26, b: -30, h: 14, tip: 8, col: '#FFD42A', rim: '#FFFFFF', rw: 1.2 }, anal: { a: 6, b: -30, h: 12, tip: 8, col: '#F4F8FF', rim: '#1A2A6A', rw: 1.2 }, tail: { k: 'lunate', l: 22, h: 18, col: '#EAF4FF', marg: '#16204A', mw: 4 } },
+        foxface: { len: 92,  bh: 27, bl: 26, px: 4,  hu: [36, 0.1],  hl: [38, 0.3],  ny: 4, back: '#F2C418', mid: '#FFD92E', belly: '#FFE66A', iris: '#3A2A20', pat: 'foxface', pect: '#FFE66A', ey: -8,
+                   dorsal: { a: 26, b: -30, h: 13, tip: 6, col: '#FFD21E', rim: '#C89A10', rw: 1.2 }, anal: { a: 6, b: -30, h: 11, tip: 6, col: '#FFD21E', rim: '#C89A10', rw: 1.2 }, tail: { k: 'fork', l: 22, h: 16, col: '#FFDA36' } },
+        flame:   { len: 64,  bh: 23, bl: 22, px: 6,  hu: [45, 0.7],  hl: [44, 0.64], back: '#E8341E', mid: '#F4541E', belly: '#FA7A22', iris: '#2A1A20', pat: 'flame', pect: '#F47A2A',
+                   dorsal: { a: 28, b: -30, h: 10, tip: 8, k: 'rise', col: '#E8341E', rim: '#3A6AF0', rw: 2, end: 0.7 }, anal: { a: 2, b: -30, h: 10, tip: 8, k: 'rise', col: '#E8341E', rim: '#3A6AF0', rw: 2, end: 0.7 }, tail: { k: 'fan', l: 20, h: 15, col: '#F4641E' } },
+        copper:  { len: 82,  bh: 31, bl: 29, px: 2,  hu: [30, 0.0],  hl: [34, 0.14], ny: 3, back: '#F2F2EA', mid: '#FFFFFF', belly: '#FFFFFF', iris: '#2A2430', pat: 'copper', pect: '#FFF6E0', ex: 30, ey: -8,
+                   dorsal: { a: 24, b: -30, h: 14, tip: 10, col: '#F6EEDC', rim: '#F08A2C', rw: 1.4, spot: [0.76, 4.2, K0] }, anal: { a: 4, b: -30, h: 13, tip: 9, col: '#F6EEDC', rim: '#F08A2C', rw: 1.4 }, tail: { k: 'trunc', l: 18, h: 14, col: '#F4F4F4' } },
+        box:     { len: 58,  bh: 24, bl: 23, px: 12, hu: [52, 0.95], hl: [52, 0.92], ny: 4, back: '#F6C818', mid: '#FFDC32', belly: '#FFE96A', iris: '#3A3A30', pat: 'box', pect: '#FFE66A', er: 5.6, ex: 34, ey: -8, bend: 1.6,
+                   dorsal: { a: -8, b: -28, h: 8, tip: 3, col: '#FFE050' }, anal: { a: -8, b: -28, h: 7, tip: 3, col: '#FFE050' }, tail: { k: 'fan', l: 18, h: 11, col: '#FFDC32', rim: '#C8A018', rw: 2 } },
+        banggai: { len: 46,  bh: 19, bl: 17, px: 10, hu: [46, 0.74], hl: [45, 0.7],  back: '#C8CCD6', mid: '#E6E8EE', belly: '#F6F6F8', iris: '#16161E', pat: 'banggai', pect: '#E6E8EE', tiny: 1, er: 5,
+                   dorsal: { a: 22, b: -28, h: 20, tip: 10, k: 'two', col: '#2A2A34', rim: '#FFFFFF', rw: 1 }, anal: { a: 0, b: -28, h: 14, tip: 10, col: '#2A2A34', rim: '#FFFFFF', rw: 1 }, tail: { k: 'fork', l: 26, h: 20, col: '#E0E2EA', marg: '#16161E', mw: 5 } },
+        damsel:  { len: 38,  bh: 16, bl: 15, px: 8,  hu: [46, 0.72], hl: [45, 0.68], back: '#1038E0', mid: '#1E5CF6', belly: '#3A86FF', iris: '#101A4A', pat: 'damsel', pect: '#5AA0FF', tiny: 1,
+                   dorsal: { a: 26, b: -30, h: 7, tip: 3, k: 'low', col: '#1E50F0' }, anal: { a: 0, b: -30, h: 6, tip: 3, k: 'low', col: '#1E50F0' }, tail: { k: 'fork', l: 20, h: 14, col: '#FFD42A' } },
+        jack:    { len: 70,  bh: 17, bl: 15, px: 10, hu: [44, 0.6],  hl: [44, 0.56], back: '#6A8AA6', mid: '#B8CCD8', belly: '#EEF4F6', iris: '#D8B43A', pat: 'jack', pect: '#C8D6E0', tiny: 1, er: 4.6,
+                   dorsal: { a: 14, b: -32, h: 8, tip: 4, k: 'low', col: '#5A7A96' }, anal: { a: 0, b: -32, h: 7, tip: 4, k: 'low', col: '#C8D6E0' }, tail: { k: 'fork', l: 26, h: 19, col: '#5A7A96', rim: '#2A3A50', rw: 2 } },
+        firefish:{ len: 52,  bh: 10, bl: 9.5, px: 12, hu: [44, 0.6], hl: [44, 0.56], back: '#F6F0DC', mid: '#FFFDF2', belly: '#FFFFFF', iris: '#3A3A60', pat: 'firefish', pect: '#FFF6E0', spike: '#FFF2C0', top: 31, ey: -2, er: 3.6,
+                   dorsal: { a: 4, b: -32, h: 7, tip: 2, k: 'low', col: '#F0602A', rim: '#8A1A2A', rw: 1 }, anal: { a: -4, b: -32, h: 6, tip: 2, k: 'low', col: '#F0602A', rim: '#8A1A2A', rw: 1 }, tail: { k: 'fan', l: 18, h: 11, col: '#B4222E', rim: '#5A0E1E', rw: 2 } },
+        grouper: { len: 132, bh: 26, bl: 27, px: 12, hu: [50, 0.84], hl: [50, 0.9],  ny: 3, back: '#C8321E', mid: '#E4502A', belly: '#F08A5A', iris: '#C83A2A', pat: 'grouper', pect: '#E8643A', er: 5.2, ey: -9,
+                   dorsal: { a: 28, b: -30, h: 10, tip: 4, k: 'two', col: '#C8321E', rim: '#3A8AF0', rw: 1.4 }, anal: { a: -2, b: -30, h: 9, tip: 4, col: '#C8321E', rim: '#3A8AF0', rw: 1.4 }, tail: { k: 'fan', l: 24, h: 18, col: '#D23E22', rim: '#3A8AF0', rw: 2.4 } },
       };
       for (const k in FISH){ const sp = FISH[k]; sp.pd = sp.pd || Math.min(6.5, sp.bh * 0.3); sp.ny = sp.ny || 1; sp.ex = sp.ex || 33; sp.ey = sp.ey === undefined ? -sp.bh * 0.24 : sp.ey; sp.er = sp.er || clamp(3.6 + sp.bh * 0.08, 4, 6.4); sp.bend = sp.bend || 3.2; }
       // the markings, painted inside the body's outline
@@ -1310,6 +1713,42 @@
         anthias(g, sp){ g.strokeStyle = '#B45AF0'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(36, -1); g.lineTo(17, 6); g.stroke(); },
         fusil(g, sp){ g.strokeStyle = '#FFD83A'; g.lineWidth = 4; g.beginPath(); g.moveTo(40, -6); g.quadraticCurveTo(0, -9, -40, -3); g.stroke(); g.strokeStyle = 'rgba(210,236,255,0.9)'; g.lineWidth = 1; g.beginPath(); g.moveTo(38, -3); g.quadraticCurveTo(0, -5.6, -40, 0); g.stroke(); },
         wrasse(g, sp){ g.fillStyle = '#12162A'; g.beginPath(); g.moveTo(49, -0.6); g.quadraticCurveTo(0, -4.6, -40, -6.4); g.lineTo(-40, 5.4); g.quadraticCurveTo(0, 3, 49, 1.8); g.fill(); },
+        // world b
+        mandarin(g, sp){ const h = sp.bh; g.lineCap = 'round';                // orange ribbons wandering over the blue, each in a dark edge; a green cheek
+          for (let i = -3; i <= 3; i++){ const pts = []; for (let x = 44; x >= -40; x -= 6) pts.push([x, i * h * 0.3 + Math.sin(x * 0.2 + i * 1.7) * 3.4]);
+            g.strokeStyle = '#0E2A6A'; g.lineWidth = 4.4; smoothOpen(g, pts); g.stroke(); g.strokeStyle = '#FF9A2E'; g.lineWidth = 2.6; smoothOpen(g, pts); g.stroke(); }
+          g.fillStyle = 'rgba(60,200,150,0.5)'; g.beginPath(); g.ellipse(34, -2, 12, h * 0.8, 0, 0, TAU); g.fill(); },
+        trigger(g, sp){ const h = sp.bh;
+          g.fillStyle = '#FFFFFF'; for (const p of [[20, 14, 8], [4, 20, 9], [-14, 18, 8.4], [-28, 10, 6.4], [10, 6, 6], [-6, 6, 6.6], [-20, 0, 5], [26, 24, 6], [-2, 30, 6]]){ g.beginPath(); g.ellipse(p[0], p[1], p[2], p[2] * 0.86, 0, 0, TAU); g.fill(); }    // the great white spots of its belly
+          g.fillStyle = '#E8C83A'; g.beginPath(); g.ellipse(-4, -h * 0.74, 22, h * 0.36, 0.1, 0, TAU); g.fill();                    // the yellow saddle, netted with black
+          g.fillStyle = '#14141E'; for (let i = 0; i < 18; i++){ const a = i * 2.4, d = 0.3 + (i % 5) / 6; g.beginPath(); g.arc(-4 + Math.cos(a) * 19 * d, -h * 0.74 + Math.sin(a) * h * 0.28 * d, 1.9, 0, TAU); g.fill(); }
+          g.fillStyle = '#F6F2E0'; g.beginPath(); g.ellipse(37, -1, 2.6, h * 0.9, 0.3, 0, TAU); g.fill();                           // the pale band over its snout
+          g.fillStyle = '#F0A02A'; g.beginPath(); g.ellipse(49, 3, 7, 6, 0, 0, TAU); g.fill(); g.fillStyle = '#F6E27A'; g.beginPath(); g.ellipse(46, 3, 3, 4.6, 0, 0, TAU); g.fill(); },   // its painted mouth
+        powder(g, sp){ const h = sp.bh;
+          g.fillStyle = '#14162A'; g.beginPath(); g.ellipse(42, -2, 17, h * 0.9, 0.2, 0, TAU); g.fill();
+          g.fillStyle = '#F6FAFF'; g.beginPath(); g.ellipse(36, h * 0.74, 15, h * 0.34, -0.3, 0, TAU); g.fill();
+          g.fillStyle = '#FFD42A'; g.fillRect(-42, -8, 9, 16); },
+        foxface(g, sp){ const h = sp.bh;
+          g.fillStyle = '#FBFBF4'; g.beginPath(); g.ellipse(40, 2, 20, h * 1.2, 0.1, 0, TAU); g.fill();
+          g.fillStyle = K0; g.beginPath(); g.moveTo(52, 2); g.quadraticCurveTo(40, -6, 30, -h - 2); g.lineTo(20, -h - 2); g.quadraticCurveTo(32, -8, 44, 6); g.closePath(); g.fill();       // from the snout up through the eye
+          g.beginPath(); g.ellipse(24, h * 0.9, 13, h * 0.5, -0.2, 0, TAU); g.fill();                                                          // the dark chest
+          g.fillStyle = 'rgba(30,24,20,0.5)'; g.beginPath(); g.ellipse(-14, -h * 0.5, 5, 4, 0, 0, TAU); g.fill(); },
+        flame(g, sp){ const h = sp.bh;
+          g.fillStyle = 'rgba(255,196,60,0.42)'; g.beginPath(); g.ellipse(2, 0, 26, h * 0.5, 0, 0, TAU); g.fill();
+          g.fillStyle = '#16101A'; for (const b of [[18, 2.6, 0.9], [8, 2.4, 1.1], [-2, 2.2, 1.15], [-12, 2, 1.1], [-21, 1.6, 0.9]]){ g.beginPath(); g.ellipse(b[0], -1, b[1], h * b[2] * 0.72, 0.06, 0, TAU); g.fill(); } },
+        copper(g, sp){ const h = sp.bh;
+          for (const b of [[31, 3, 0.16], [14, 4.4, 0.1], [-6, 5, 0.06], [-24, 4.4, 0.04]]){ g.fillStyle = '#B4541A'; g.beginPath(); g.ellipse(b[0], 0, b[1] + 1.2, h * 1.3, b[2], 0, TAU); g.fill(); g.fillStyle = '#F6922E'; g.beginPath(); g.ellipse(b[0], 0, b[1], h * 1.3, b[2], 0, TAU); g.fill(); }
+          g.fillStyle = K0; g.fillRect(-39, -8, 3.4, 16); },
+        box(g, sp){ const h = sp.bh; g.fillStyle = K0;
+          for (let i = 0; i < 26; i++){ const x = 40 - (i * 37 % 78), y = -h + 5 + (i * 23 % Math.round(h * 2 - 8)); g.beginPath(); g.arc(x, y, 1.9 + (i % 3) * 0.5, 0, TAU); g.fill(); } },
+        banggai(g, sp){ const h = sp.bh; g.fillStyle = K0; for (const x of [31, 7, -21]){ g.beginPath(); g.ellipse(x, 0, 3.4, h * 1.3, 0.1, 0, TAU); g.fill(); }
+          g.fillStyle = '#FFFFFF'; for (let i = 0; i < 12; i++){ g.beginPath(); g.arc(22 - (i * 29 % 56), -h * 0.6 + (i * 17 % Math.round(h * 1.5)), 1.3, 0, TAU); g.fill(); } },
+        damsel(g, sp){ g.fillStyle = lg(g, -18, 0, -40, 0, [[0, 'rgba(255,212,42,0)'], [1, '#FFD42A']]); g.fillRect(-42, -sp.bh - 2, 26, sp.bh * 2 + 4); g.strokeStyle = 'rgba(8,14,60,0.7)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(48, 0); g.lineTo(22, -9); g.stroke(); },
+        jack(g, sp){ g.strokeStyle = 'rgba(60,90,120,0.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(22, -3); g.quadraticCurveTo(0, -5, -38, 0); g.stroke(); g.fillStyle = 'rgba(20,30,50,0.7)'; g.beginPath(); g.arc(21, -6, 2, 0, TAU); g.fill(); },
+        firefish(g, sp){ g.fillStyle = lg(g, 12, 0, -40, 0, [[0, 'rgba(255,170,60,0)'], [0.4, '#FF9A3A'], [0.72, '#E8452A'], [1, '#8A1A2A']]); g.fillRect(-42, -sp.bh - 2, 56, sp.bh * 2 + 4);
+          g.fillStyle = 'rgba(255,226,110,0.6)'; g.beginPath(); g.ellipse(40, -1, 9, sp.bh * 0.7, 0, 0, TAU); g.fill(); },
+        grouper(g, sp){ const h = sp.bh;
+          for (let i = 0; i < 64; i++){ const x = 44 - (i * 41 % 84), y = -h + 3 + (i * 29 % Math.round(h * 2 - 4)); g.fillStyle = '#16307A'; g.beginPath(); g.arc(x, y, 2.3, 0, TAU); g.fill(); g.fillStyle = '#58C0FF'; g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); } },
       };
       const FISH_BOX = sp => [-(44 + sp.tail.l * 1.32), -(sp.bh + (sp.top || sp.dorsal.h + 4) + sp.bend + 3), 58, sp.bl + sp.anal.h + sp.bend + 8];
       // a fish's book: `haze` (0..1) = how much of the water's colour it has taken (the far schools)
@@ -1329,9 +1768,7 @@
       // ══════════════════════════════════════════════════════════════════════
       // THE CAST — who lives here, and how they move
       // ══════════════════════════════════════════════════════════════════════
-      let rigsReady = false, autoCast = true;
       const ACTORS = [];                                       // everything that swims, sits or scuttles
-      const ORBIT = { arrived: 0, passed: 0, stale: 0 };       // how targets were retired (stale should stay 0)
       const castCap = () => (narrow ? 27 : 52) - (Q === 0 ? 10 : 0);
       const WATER_TOP = 110, WATER_BOT = SAND - 60;
       // a swimmer: steers toward a target inside its zone; the target is retired on
@@ -1339,7 +1776,7 @@
       // so nobody can orbit a point it cannot turn tightly enough to reach
       function newTarget(a, t){
         const z = a.zone;
-        a.tx = clamp(z.x + rnd(-1, 1) * z.rx, 30, DW - 30); a.ty = clamp(z.y + rnd(-1, 1) * z.ry, WATER_TOP, SAND - 24);
+        a.tx = clamp(z.x + rnd(-1, 1) * z.rx, 30, DW - 30); a.ty = clamp(z.y + rnd(-1, 1) * z.ry, WATER_TOP, a.deep || SAND - 24);      // deep: a fish that lives right over the floor
         const d = Math.hypot(a.tx - a.x, a.ty - a.y);
         a.tMax = t + d / Math.max(20, a.speed) * 1.7 + 2.5; a.best = d; a.soft = false;
       }
@@ -1382,7 +1819,70 @@
       //    already the colour of the water, the wrasse at its station
       const CLEAN_KINDS = ['dory', 'bfly', 'ytang', 'angel', 'parrot', 'gramma', 'idol'];
       let school = null, wrasse = null, octo = null, horse = null, puffer = null;
+      // ── world b's residents. The powder-blue tangs keep to the towers' tops, the
+      //    flame angels to the reef's faces, the grouper to the shade of the arch; a
+      //    clown triggerfish, a pair of foxfaces and a pair of copperbands have the
+      //    open water; the boxfish and the mandarinfish stay low; firefish hover over
+      //    the sand; a cloud of Banggai cardinals hangs by the arch, a school of blue
+      //    damsels weaves round the towers, far jacks pass BEHIND the arch. The rigs
+      //    (reef_rigs/painted2.js): a lionfish, the moray in its hole, the garden
+      //    eels, a blue-spotted ray on the sand, a cuttlefish, nudibranchs, a hermit crab.
+      let lion = null, moray = null, eels = null, ray = null, cuttle = null;
+      function buildCastB(){
+        ACTORS.length = 0; school = wrasse = octo = horse = puffer = null; lion = moray = eels = ray = cuttle = null;
+        const lx0 = Math.max(0, LEFT.x0), lw = LEFT.x1 - lx0, lc = lx0 + lw * 0.5, rx1 = Math.min(DW, RIGHT.x1), rw = rx1 - RIGHT.x0, rc = RIGHT.x0 + rw * 0.5;
+        const crestL = leftY(lx0 + lw * 0.2), crestR = rightY(rc);
+        const open = { x: DW / 2, y: narrow ? 320 : 400, rx: DW * 0.46, ry: narrow ? 190 : 260 };
+        const leftTop = { x: lx0 + lw * 0.36, y: crestL - 40, rx: lw * 0.5, ry: 80 }, rightTop = { x: rc, y: crestR - 60, rx: rw * 0.46, ry: 70 };
+        const leftFace = { x: lc, y: (crestL + SAND) / 2 + 40, rx: lw * 0.46, ry: (SAND - crestL) * 0.3 }, rightFace = { x: rc + rw * 0.12, y: (crestR + SAND) / 2 + 30, rx: rw * 0.36, ry: (SAND - crestR) * 0.34 };
+        const arch = { x: ARCH.x, y: SAND - ARCH.h * 0.42, rx: ARCH.w * 0.6, ry: ARCH.h * 0.22 }, low = { x: DW / 2, y: SAND - 50, rx: DW * 0.3, ry: 34 };
+        const add = a => { if (a && ACTORS.length < castCap()) ACTORS.push(a); return a; };
+        const group = (kind, n, x, y, zone, o) => {
+          const lead = add(makeFish(kind, x, y, zone, o)); if (!lead) return null;
+          const all = [lead];
+          for (let i = 1; i < n; i++){ const f = add(makeFish(kind, x - i * 16, y + (i % 3 - 1) * 14, zone, Object.assign({}, o, { speed: o.speed * 1.1, k: (o.k || 1) * (0.84 + Math.random() * 0.26) })));
+            if (f){ f.lead = lead; f.slot = { dx: -(14 + i * 12) * (o.k || 1), dy: ((i * 7) % 5 - 2) * 13 * (o.k || 1) }; all.push(f); } }
+          return all;
+        };
+        add(makeFish('trigger', DW * 0.34, 380, open, { speed: 40, turn: 1.6 }));
+        const f1 = add(makeFish('foxface', DW * 0.66, 430, open, { speed: 44 })), f2 = add(makeFish('foxface', DW * 0.68, 450, open, { speed: 50, k: 0.9 }));
+        if (f1 && f2){ f2.follow = f1; f1.mate = f2; f2.mate = f1; }
+        add(makeFish('powder', leftTop.x, leftTop.y, leftTop, { speed: 40 }));
+        add(makeFish('flame', leftFace.x, leftFace.y, leftFace, { speed: 30, turn: 3 }));
+        add(makeFish('box', DW * 0.5, SAND - 90, { x: DW / 2, y: SAND - 96, rx: DW * 0.34, ry: 50 }, { speed: 20, turn: 3 }));
+        add(makeFish('mandarin', DW * 0.44, SAND - 44, low, { speed: 16, turn: 3.4 }));
+        if (!narrow){
+          add(makeFish('powder', rightTop.x, rightTop.y, rightTop, { speed: 40, k: 0.9 }));
+          add(makeFish('grouper', arch.x, arch.y, arch, { speed: 14, turn: 1.3, role: 'lurk' }));
+          const c1 = add(makeFish('copper', DW * 0.4, 300, { x: (DW / 2 + lc) / 2, y: 400, rx: DW * 0.3, ry: 190 }, { speed: 40 })), c2 = add(makeFish('copper', DW * 0.38, 320, open, { speed: 46, k: 0.9 }));
+          if (c1 && c2) c2.follow = c1;
+          add(makeFish('flame', rightFace.x, rightFace.y, rightFace, { speed: 30, turn: 3, k: 0.9 }));
+          add(makeFish('mandarin', DW * 0.58, SAND - 40, low, { speed: 16, turn: 3.4, k: 0.86 }));
+        }
+        for (let i = 0; i < 2; i++){ const z = { x: EELS.x + (narrow ? 60 : 150) * (i ? 1 : -0.4), y: EELS.y - 40 - i * 10, rx: 30, ry: 12 }, f = add(makeFish('firefish', z.x, z.y, z, { speed: 14, turn: 4, role: 'hover', k: i ? 0.9 : 1 })); if (f){ f.deep = DH - 50; newTarget(f, 0); } }
+        // the far jacks (they take the water's colour and pass behind the arch), the damsels round the towers, the cardinals by the arch
+        group('jack', narrow ? 4 : Q === 2 ? 9 : 6, DW * 0.6, 250, { x: DW / 2, y: narrow ? 300 : 380, rx: DW * 0.56, ry: narrow ? 170 : 210 }, { speed: 58, layer: -1, role: 'school', haze: 0.46, k: 0.72 });
+        school = group('damsel', narrow ? 4 : Q === 2 ? 8 : 6, lc, crestL - 30, { x: lc + lw * 0.1, y: crestL + 40, rx: lw * 0.6, ry: 120 }, { speed: 54, layer: 0, role: 'school' });
+        for (let i = 0, n = narrow ? 3 : Q === 2 ? 7 : 5; i < n; i++) add(makeFish('banggai', ARCH.x + rnd(-1, 1) * ARCH.w, crestR - rnd(-10, 60), { x: ARCH.x + ARCH.w * 0.2, y: SAND - ARCH.h - (narrow ? 70 : 110), rx: ARCH.w * 1.3, ry: 46 }, { speed: 14, turn: 3, role: 'cloud', k: 0.8 + Math.random() * 0.35 }));
+        if (rigsReady && window.LionfishRig){
+          lion = add(makeRig('lionfish', 'LionfishRig', 150 * CS, lc + lw * 0.3, (crestL + SAND) / 2, { zone: { x: lx0 + lw * 0.62, y: narrow ? 560 : 540, rx: lw * 0.42, ry: narrow ? 70 : 130 }, speed: 12, turn: 1.1, cps: 0.42, frames: 16, blend: true }));
+          if (lion) newTarget(lion, 0);
+          moray = add(makeRig('moray', 'MorayRig', (narrow ? 104 : 164), DEN.x, DEN.y, { layer: 1, cps: 0.26, frames: 16, blend: true, dir: -1 }));
+          const RAY_Y = 846, mkEels = () => { eels = add(makeRig('eels', 'EelsRig', 150 * EELS.s, EELS.x, EELS.y, { layer: 1, cps: 0.3, frames: 16, blend: true })); };
+          if (EELS.y < RAY_Y) mkEels();                        // (what stands further back on the sand is drawn first)
+          cuttle = add(makeRig('cuttle', 'CuttleRig', 120 * CS, DW * 0.62, 500, { zone: { x: DW * 0.56, y: narrow ? 440 : 520, rx: DW * 0.24, ry: 130 }, speed: 18, turn: 1.5, cps: 0.7, frames: 16 }));
+          if (cuttle){ cuttle.nextFlash = rnd(40, 90); newTarget(cuttle, 0); }
+          const c0 = narrow ? 30 : LEFT.x1 + 40, c1 = narrow ? DW - 30 : RIGHT.x0 - 40;
+          ray = add(makeRig('ray', 'RayRig', 150 * CS, lerp(c0, c1, 0.3), RAY_Y, { layer: 1, speed: 26, cps: 0.5, frames: 16, blend: true }));
+          if (ray){ ray.x0 = c0 + 40; ray.x1 = c1 - 40; ray.pauseUntil = 0; ray.base = RAY_Y; }
+          if (EELS.y >= RAY_Y) mkEels();
+          const h = add(makeRig('hermit', 'HermitRig', 64 * CS, lerp(c0, c1, 0.7), 882, { layer: 1, speed: 20, cps: 1.1 }));
+          if (h){ h.dir = -1; h.pauseUntil = rnd(1, 4); h.x0 = c0; h.x1 = c1; }
+          for (let i = 0, n = narrow ? 1 : 2; i < n; i++){ const s = add(makeRig('nudi', 'NudiRig', 58 * CS, lerp(c0, c1, i ? 0.86 : 0.14), 870 + i * 20, { layer: 1, speed: 5, cps: 0.5, frames: 16, blend: true })); if (s){ s.dir = i ? -1 : 1; s.face = s.dir; s.x0 = c0; s.x1 = c1; } }
+        }
+      }
       function buildCast(){
+        if (isB){ buildCastB(); return; }
         ACTORS.length = 0; school = wrasse = octo = horse = puffer = null;
         const lx0 = Math.max(0, LEFT.x0), lw = LEFT.x1 - lx0, lc = lx0 + lw * 0.5, rx1 = Math.min(DW, RIGHT.x1), rw = rx1 - RIGHT.x0, rc = RIGHT.x0 + rw * 0.5;
         const crestL = leftY(lc), crestR = rightY(rc);
@@ -1439,11 +1939,13 @@
         if (!rigsReady || visiting(kind)) return null;
         o = o || {};
         const dir = o.dir || (Math.random() < 0.5 ? 1 : -1);
-        const cfg = { turtle: ['TurtleRig', 190, 40, 0.34, [220, 520]], dolphin: ['DolphinRig', 250, 150, 1.1, [170, 420]], shark: ['SharkRig', 270, 70, 0.7, [260, 560]] }[kind];
+        const cfg = { turtle: ['TurtleRig', 190, 40, 0.34, [220, 520]], dolphin: ['DolphinRig', 250, 150, 1.1, [170, 420]], shark: ['SharkRig', 270, 70, 0.7, [260, 560]],
+                      manta: ['MantaRig', 330, 46, 0.3, [200, 460]], squid: ['SquidRig', 92, 64, 0.9, [220, 520]] }[kind];        // world b: a manta ray, a squad of reef squid
+        if (!cfg || !window[cfg[0]] || (kind === 'manta' || kind === 'squid') !== isB) return null;       // each world has its own visitors
         const out = [];
-        for (let i = 0, n = kind === 'dolphin' && !narrow ? 2 : 1; i < n; i++){
-          const size = cfg[1] * CS * (i ? 0.84 : 1), y = o.y === undefined ? rnd(cfg[4][0], cfg[4][1]) : o.y;
-          const a = makeRig(kind, cfg[0], size, dir > 0 ? -size * 0.7 - i * size * 0.8 : DW + size * 0.7 + i * size * 0.8, y + i * 46, { dir, speed: cfg[2], cps: cfg[3], role: 'visitor', blend: kind !== 'dolphin', frames: kind === 'turtle' ? 16 : 0 });
+        for (let i = 0, n = kind === 'dolphin' && !narrow ? 2 : kind === 'squid' ? (narrow ? 3 : 4) : 1; i < n; i++){
+          const sq = kind === 'squid', size = cfg[1] * CS * (i ? (sq ? 0.8 + 0.1 * (i % 3) : 0.84) : 1), y = o.y === undefined ? rnd(cfg[4][0], cfg[4][1]) : o.y;
+          const a = makeRig(kind, cfg[0], size, dir > 0 ? -size * 0.7 - i * size * (sq ? 1.1 : 0.8) : DW + size * 0.7 + i * size * (sq ? 1.1 : 0.8), y + (sq ? ((i * 37) % 3 - 1) * 34 : i * 46), { dir, speed: cfg[2], cps: cfg[3], role: 'visitor', blend: kind !== 'dolphin' && !sq, frames: kind === 'turtle' || kind === 'manta' ? 16 : 0 });
           if (!a) return null;
           a.base = a.y; a.ph = Math.random() * TAU; a.gone = false; ACTORS.push(a); out.push(a);
         }
@@ -1461,7 +1963,36 @@
         return a.dir > 0 ? a.x > DW + a.len : a.x < -a.len;
       }
       // the giants are painted here (they are far and hazy — a soft silhouette is enough)
+      // world b's giants: a whale shark (spotted, its tail a tall blade) and a manta seen from a little below
+      function paintGiantB(g, kind, wt){
+        const hz = c => rgb(mixc(c, waterAt(210), 0.66)), fl = Math.sin(wt) * 0.2;
+        if (kind === 'whaleshark'){
+          const back = hz('#3E5A78'), belly = hz('#C8D8E4');
+          g.save(); g.translate(-146, -2); g.rotate(fl);          // the tail: a tall crescent
+          g.fillStyle = back; g.beginPath(); g.moveTo(14, 0); g.quadraticCurveTo(-26, -20, -58, -78); g.quadraticCurveTo(-34, -10, -44, 46); g.quadraticCurveTo(-18, 12, 14, 0); g.fill(); g.restore();
+          g.fillStyle = lg(g, 0, -40, 0, 40, [[0, back], [0.6, back], [0.76, belly], [1, belly]]);                      // a long body, a broad blunt head
+          g.beginPath(); g.moveTo(172, 2); g.bezierCurveTo(168, -26, 90, -44, -20, -34); g.bezierCurveTo(-90, -26, -130, -10, -150, -6 + fl * 26); g.lineTo(-150, 6 + fl * 26); g.bezierCurveTo(-100, 14, -30, 36, 70, 34); g.bezierCurveTo(140, 32, 172, 22, 172, 2); g.fill();
+          g.fillStyle = back; g.beginPath(); g.moveTo(-10, -36); g.quadraticCurveTo(-26, -74, -46, -76); g.quadraticCurveTo(-40, -52, -54, -32); g.fill();                     // the dorsal fins
+          g.beginPath(); g.moveTo(-96, -22); g.quadraticCurveTo(-104, -40, -116, -40); g.quadraticCurveTo(-112, -28, -118, -18); g.fill();
+          g.save(); g.translate(84, 26); g.rotate(0.45 + Math.sin(wt + 1) * 0.1); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-24, 34, -74, 50); g.quadraticCurveTo(-40, 14, -26, -6); g.fill(); g.restore();
+          g.fillStyle = hz('#EAF2F8'); for (let i = 0; i < 70; i++){ const x = 150 - (i * 53 % 270), y = -30 + (i * 31 % 40) * (1 - Math.abs(x) / 400); g.beginPath(); g.arc(x, y - 2, 2.1, 0, TAU); g.fill(); }      // its spots, in rows
+          g.fillStyle = hz('#10182A'); g.beginPath(); g.arc(150, -4, 3, 0, TAU); g.fill();
+          g.strokeStyle = 'rgba(20,30,50,0.4)'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(171, 6); g.quadraticCurveTo(160, 12, 146, 12); g.stroke();
+          for (let i = 0; i < 4; i++){ g.beginPath(); g.moveTo(112 - i * 8, -18); g.quadraticCurveTo(106 - i * 8, 0, 112 - i * 8, 16); g.stroke(); }                           // the gill slits
+        } else {
+          const back = hz('#2A3A52'), belly = hz('#E6EEF4'), up = -Math.sin(wt) * 40;
+          g.fillStyle = belly; g.beginPath(); g.moveTo(120, 0); g.bezierCurveTo(70, -30, -10, -50 + up * 0.4, -70, -74 + up); g.bezierCurveTo(-56, -34, -70, -10, -110, 0);
+          g.bezierCurveTo(-70, 10, -56, 28, -70, 60 - up * 0.5); g.bezierCurveTo(-10, 42, 70, 26, 120, 0); g.fill();
+          g.fillStyle = back; g.beginPath(); g.moveTo(120, 0); g.bezierCurveTo(70, -30, -10, -50 + up * 0.4, -70, -74 + up); g.bezierCurveTo(-40, -44, -30, -18, 20, -6); g.closePath(); g.fill();      // the far wing shows its back
+          g.strokeStyle = back; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-108, 0); g.quadraticCurveTo(-170, 6 + fl * 30, -216, -4 + fl * 60); g.stroke();                           // the whip of its tail
+          g.fillStyle = back; g.beginPath(); g.moveTo(120, -6); g.quadraticCurveTo(150, -14, 156, -2); g.quadraticCurveTo(140, -2, 124, 4); g.fill();                                                  // its two horns
+          g.beginPath(); g.moveTo(118, 8); g.quadraticCurveTo(146, 14, 150, 24); g.quadraticCurveTo(134, 18, 116, 14); g.fill();
+          g.strokeStyle = 'rgba(30,44,70,0.35)'; g.lineWidth = 1.6; for (let i = 0; i < 5; i++){ g.beginPath(); g.moveTo(70 - i * 9, -4); g.lineTo(66 - i * 9, 10); g.stroke(); }
+        }
+      }
+      const GIANT_U = { whale: 2.0, orca: 1.3, whaleshark: 2.1, mantas: 1.3 }, GIANT_SP = { whale: 26, orca: 44, whaleshark: 24, mantas: 34 };
       function paintGiant(g, kind, wt){
+        if (kind === 'whaleshark' || kind === 'mantas'){ paintGiantB(g, kind, wt); return; }
         const fl = Math.sin(wt) * 0.22, orca = kind === 'orca';
         const hz = c => rgb(mixc(c, waterAt(210), 0.66)), back = hz(orca ? '#2A3048' : '#5E8AB4'), belly = hz(orca ? '#F4F6FA' : '#9CC0DC');
         g.save(); g.translate(-150, 0); g.rotate(fl);          // the flukes
@@ -1479,13 +2010,13 @@
         g.fillStyle = hz('#10182A'); g.beginPath(); g.arc(orca ? 134 : 126, orca ? -2 : 4, 3.4, 0, TAU); g.fill();
         g.strokeStyle = 'rgba(20,30,50,0.4)'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(168, 10); g.quadraticCurveTo(146, 18, 124, 14); g.stroke();
       }
-      const giantBook = kind => book('giant:' + kind, () => ({ n: 8, box: [-222, -116, 178, 84], paint: (g, wt) => paintGiant(g, kind, wt) }), (kind === 'orca' ? 1.3 : 2.0) * CS * LD * 0.7);
+      const giantBook = kind => book('giant:' + kind, () => ({ n: 8, box: [-222, -116, 178, 84], paint: (g, wt) => paintGiant(g, kind, wt) }), (GIANT_U[kind] || 2) * CS * LD * 0.7);
       function spawnGiant(t, kind, o){
-        if (giant) return null;
+        if (giant || (GIANT_U[kind] && (kind === 'whaleshark' || kind === 'mantas') !== isB)) return null;      // one at a time; each world has its own
         o = o || {};
-        kind = kind || (Math.random() < 0.6 ? 'whale' : 'orca');
-        const dir = o.dir || (Math.random() < 0.5 ? 1 : -1), u = (kind === 'orca' ? 1.3 : 2.0) * CS;
-        giant = { kind, dir, u, x: o.x !== undefined ? o.x : (dir > 0 ? -230 * u : DW + 230 * u), y: o.y === undefined ? rnd(150, 250) : o.y, wt: 0, sp: (kind === 'orca' ? 44 : 26) * CS };
+        if (!GIANT_U[kind]) kind = isB ? (Math.random() < 0.6 ? 'whaleshark' : 'mantas') : (Math.random() < 0.6 ? 'whale' : 'orca');
+        const dir = o.dir || (Math.random() < 0.5 ? 1 : -1), u = GIANT_U[kind] * CS;
+        giant = { kind, dir, u, x: o.x !== undefined ? o.x : (dir > 0 ? -230 * u : DW + 230 * u), y: o.y === undefined ? rnd(150, 250) : o.y, wt: 0, sp: GIANT_SP[kind] * CS };
         return giant;
       }
       function drawGiant(g, t, dt){
@@ -1522,12 +2053,12 @@
       const BUB = [], FXP = [];
       const bubCap = () => Q === 2 ? 60 : Q === 1 ? 36 : 18;
       function bubbles(x, y, n, spread){
-        for (let i = 0; i < n; i++){ if (BUB.length >= bubCap()) BUB.shift(); BUB.push({ x: x + rnd(-1, 1) * (spread || 10), y: y + rnd(-6, 6), r: rnd(2, 6.5), vy: rnd(40, 90), ph: Math.random() * TAU, t0: lastT, life: rnd(2, 4.5) }); }
+        for (let i = 0; i < n; i++){ if (BUB.length >= bubCap()) BUB.shift(); BUB.push({ x: x + rnd(-1, 1) * (spread || 10), y: y + rnd(-6, 6), r: rnd(2, 6.5), vy: rnd(40, 90), ph: Math.random() * TAU, t0: NOW, life: rnd(2, 4.5) }); }
       }
       function fxp(kind, x, y, o){
         if (FXP.length >= (Q === 0 ? 40 : 90)) FXP.shift();
         o = o || {};
-        FXP.push({ kind, x, y, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, t0: lastT, life: o.life || 1.4, c: o.c || '#FFFFFF', s: o.s || 1, own: o.own || null });
+        FXP.push({ kind, x, y, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, t0: NOW, life: o.life || 1.4, c: o.c || '#FFFFFF', s: o.s || 1, own: o.own || null });
       }
       function drawBubbles(g, t, dt){
         if (BUB.length){
@@ -1566,10 +2097,10 @@
       const station = { client: null, served: 0, taps: 0, nibbling: false, spot: null, nibbleAt: 0, nextAt: 22, sign: { lit: 0, on: false, t0: 0 } };
       const posePoint = () => ({ x: Math.min(DW - 40, STATION.x + 96 * CS), y: STATION.y - 84 * CS });
       function soil(f, hurry){                                 // a fish turns spotty; it wanders a little, then goes to be cleaned
-        if (!f || f.spots || station.client) return false;
+        if (isB || !f || f.spots || station.client) return false;
         f.spots = []; const n = 5 + Math.floor(Math.random() * 3);
         for (let i = 0; i < n; i++) f.spots.push({ ux: rnd(-26, 26), uy: rnd(-0.6, 0.6) * f.sp.bh, r: rnd(2.4, 3.6), k: 1 });
-        station.client = f; f.cs = hurry ? 'going' : 'roaming'; f.csAt = lastT + (hurry ? 0 : rnd(3, 7)); f.hurry = !!hurry;
+        station.client = f; f.cs = hurry ? 'going' : 'roaming'; f.csAt = NOW + (hurry ? 0 : rnd(3, 7)); f.hurry = !!hurry;
         return true;
       }
       function drawSpots(g, a){
@@ -1579,6 +2110,7 @@
         g.fill();
       }
       function stepStation(t, dt){
+        if (isB) return;                                       // world b has no cleaning station
         const st = station, f = st.client, sg = st.sign;
         if (autoCast && !f && t > st.nextAt){ st.nextAt = t + rnd(28, 55); soil(pick(ACTORS.filter(a => a.type === 'fish' && CLEAN_KINDS.indexOf(a.kind) >= 0 && !a.act)), false); }
         if (f){
@@ -1642,7 +2174,13 @@
         }
         const R = a.R;
         if (a.kind === 'puffer'){ a.act = { type: 'puff', live: true, t0: t, dur: 4.2, extra: { puff: 0 }, pose: 0 }; bubbles(a.x, a.y, 5, 16); return true; }
-        a.act = { type: 'pose', live: true, t0: t, dur: R.ACT_SECONDS || 2, pose: 0, flip: a.kind === 'dolphin' && Math.random() < 0.6 };
+        a.act = { type: 'pose', live: true, t0: t, dur: R.ACT_SECONDS || 2, pose: 0, flip: (a.kind === 'dolphin' || a.kind === 'manta') && Math.random() < 0.6 };
+        if (a.kind === 'cuttle' || a.kind === 'squid'){        // world b: the cuttlefish flashes through its colours and leaves a puff of ink; so does a squid
+          if (a.kind === 'cuttle'){ const C = R.COATS || [a.coat]; a.nextCoat = C[(Math.max(0, C.indexOf(a.coat)) + 1) % C.length]; }
+          for (let i = 0; i < 6; i++) fxp('ink', a.x - a.face * 40 * a.u, a.y, { vx: -a.face * rnd(20, 60), vy: rnd(-30, 20), life: rnd(1.3, 2.2), c: '#2E2648', s: rnd(0.7, 1.3) * Math.max(0.6, a.u) });
+        } else if (a.kind === 'ray'){                          // the ray shakes itself out of the sand
+          for (let i = 0; i < 9; i++) fxp('crumb', a.x + rnd(-50, 50) * a.u, a.y + 8, { vx: rnd(-40, 40), vy: rnd(-50, -14), g: 70, life: rnd(0.8, 1.5), c: '#EDE6D8', s: rnd(0.8, 1.6) });
+        } else if (a.kind === 'nudi') fxp('heart', a.x, a.y - a.len * 0.6, { vy: -30, life: 1.6, c: '#FF7FA8', s: 1.1 });
         if (a.kind === 'octopus'){                             // a new colour, and a puff of ink
           const C = R.COATS || [a.coat]; a.coat = C[(Math.max(0, C.indexOf(a.coat)) + 1 + Math.floor(Math.random() * Math.max(1, C.length - 1))) % C.length];
           for (let i = 0; i < 7; i++) fxp('ink', a.x - a.face * 30 * a.u, a.y - 44 * a.u, { vx: -a.face * rnd(20, 70), vy: rnd(-40, 10), life: rnd(1.4, 2.4), c: '#3A2E5E', s: rnd(0.8, 1.5) });
@@ -1653,7 +2191,7 @@
       function stepTrick(a, t, dt){
         const A = a.act; if (!A || A.type === 'clean') return;
         const p = (t - A.t0) / A.dur;
-        if (p >= 1){ a.act = null; a.fy = 1; if (A.flip || A.type === 'roll') a.rot = 0; return; }
+        if (p >= 1){ a.act = null; a.fy = 1; if (A.flip || A.type === 'roll') a.rot = 0; if (a.nextCoat){ a.coat = a.nextCoat; a.nextCoat = null; } return; }
         if (A.type === 'roll') a.fy = Math.cos(p * TAU);                               // over on its back and round again
         else if (A.type === 'dash'){ if (t - A.last > 0.09){ A.last = t; bubbles(a.x - a.face * a.len * 0.4, a.y, 1, 6); } }
         else if (A.type === 'hearts'){ if (t - A.last > 0.22){ A.last = t; const m = a.mate || a; fxp('heart', (a.x + m.x) / 2 + rnd(-14, 14), Math.min(a.y, m.y) - 16, { vx: rnd(-10, 10), vy: rnd(-56, -34), life: 1.5, c: pick(['#FF7FA8', '#FF9CC0', '#FFB8D4']), s: rnd(0.9, 1.5) }); } }
@@ -1688,11 +2226,23 @@
             if (autoCast && !a.act && !a.cs && t > a.poopAt && a.x > 40 && a.x < DW - 40) poop(a, t);
           } else if (a.role === 'visitor'){ if (stepVisitor(a, t, dt)){ ACTORS.splice(i, 1); continue; } }
           else if (a.kind === 'puffer'){ steer(a, t, dt, a.speed); if (autoCast && !a.act && t > a.nextPuff){ a.nextPuff = t + rnd(90, 170); startTrick(a, t); } }
-          else if (a.kind === 'crab'){                         // sideways along the sand, a pause now and then
+          else if (a.kind === 'lionfish' || a.kind === 'cuttle'){   // world b: each drifts about its own water, unhurried
+            const w0 = a.wt; steer(a, t, dt, a.speed); a.wt = w0 + dt * TAU * a.cps;
+            if (a.kind === 'cuttle' && autoCast && !a.act && t > a.nextFlash){ a.nextFlash = t + rnd(70, 140); startTrick(a, t); }
+          } else if (a.kind === 'ray'){                        // world b: it glides low over the sand, settles a while, lifts off again
+            if (!a.act && t > a.pauseUntil){ a.x += a.dir * a.speed * dt; a.y += (a.base - 12 - Math.sin(t * 0.7) * 6 - a.y) * Math.min(1, dt * 2); a.wt += dt * TAU * a.cps;
+              if (a.x > a.x1) a.dir = -1; else if (a.x < a.x0) a.dir = 1;
+              if (autoCast && Math.random() < dt * 0.06) a.pauseUntil = t + rnd(3, 7);
+            } else { a.y += (a.base + 4 - a.y) * Math.min(1, dt * 2); a.wt += dt * TAU * a.cps * 0.25; }
+            a.face += (a.dir - a.face) * Math.min(1, dt * 3);
+          } else if (a.kind === 'nudi'){                       // world b: the sea slug creeps, turns round at the reef's foot
+            if (!a.act){ a.x += a.dir * a.speed * dt; if (a.x > a.x1) a.dir = -1; else if (a.x < a.x0) a.dir = 1; }
+            a.face += (a.dir - a.face) * Math.min(1, dt * 2); a.wt += dt * TAU * a.cps;
+          } else if (a.kind === 'crab' || a.kind === 'hermit'){ // sideways along the sand, a pause now and then (world b's hermit crab walks the same beat, head first)
             if (!a.act && t > a.pauseUntil){ a.x += a.dir * a.speed * dt; a.wt += a.R.STRIDE ? a.dir * TAU * a.speed * dt / (a.R.STRIDE * a.u) : dt * TAU * a.cps;      // its steps follow the ground
               if (a.x > a.x1) a.dir = -1; else if (a.x < a.x0) a.dir = 1;
               if (Math.random() < dt * 0.12){ a.pauseUntil = t + rnd(1.5, 4); if (Math.random() < 0.4) a.dir = -a.dir; } }
-            a.face = 1;
+            a.face = a.kind === 'hermit' ? a.dir : 1;
           } else if (a.kind === 'jelly'){                      // it rises on its pulses, drifting; from the top it starts again below
             a.wt += dt * TAU * a.cps; a.y += a.vy * dt * (0.5 + 0.9 * Math.max(0, Math.sin(a.wt))); a.x = a.x0 + Math.sin(t * 0.21 + a.ph) * 34;
             if (a.y < -a.len){ a.y = DH + a.len; a.x0 = rnd(0.06, 0.94) * DW; }
@@ -1705,9 +2255,9 @@
         stepStation(t, dt);
         if (autoCast && t > nextVentAt && Q > 0){ nextVentAt = t + rnd(0.5, 1.5); const v = VENTS[Math.floor(t / 7) % Math.max(1, VENTS.length)]; if (v) bubbles(v.x, v.y, 1, 5); }
         if (autoCast && rigsReady){
-          if (t > nextTurtleAt){ nextTurtleAt = t + rnd(50, 100); spawnVisitor('turtle', t); }
-          if (t > nextDolphinAt){ nextDolphinAt = t + rnd(60, 120); spawnVisitor('dolphin', t); }
-          if (t > nextSharkAt){ nextSharkAt = t + rnd(80, 150); spawnVisitor('shark', t); }
+          if (t > nextTurtleAt){ nextTurtleAt = t + rnd(50, 100); spawnVisitor(isB ? 'manta' : 'turtle', t); }
+          if (t > nextDolphinAt){ nextDolphinAt = t + rnd(60, 120); spawnVisitor(isB ? 'squid' : 'dolphin', t); }
+          if (t > nextSharkAt){ nextSharkAt = t + rnd(80, 150); if (!isB) spawnVisitor('shark', t); }
           if (t > nextGiantAt){ nextGiantAt = t + rnd(150, 280); spawnGiant(t); }
           if (t > nextTrickAt){ nextTrickAt = t + rnd(5, 12); startTrick(pick(ACTORS.filter(a => !a.act && !a.cs && a.role !== 'school' && a.role !== 'cloud' && a.x > 60 && a.x < DW - 60)), t); }
         }
@@ -1718,6 +2268,148 @@
         BUB.length = 0; FXP.length = 0; giant = null; station.client = null; station.nibbling = false; station.spot = null; station.sign.on = false; station.sign.lit = 0;
         buildCast();
       }
+
+      // ── taps on this world's own things
+      function hitActor(x, y){
+        for (let i = ACTORS.length - 1; i >= 0; i--){
+          const a = ACTORS[i], k = a.kind;
+          if (k === 'moray'){ if (Math.abs(x - (a.x - a.len * 0.3)) < a.len * 0.36 && Math.abs(y - a.y) < a.len * 0.24) return a; continue; }          // only its head and neck, out of the hole
+          if (k === 'eels'){ if (Math.abs(x - a.x) < a.len * 0.56 && y > a.y - a.len * 0.78 && y < a.y + 12) return a; continue; }
+          const tall = k === 'jelly' || k === 'seahorse' ? 0.6 : k === 'ray' || k === 'nudi' ? 0.3 : a.type === 'rig' ? 0.42 : 0.34;
+          const cy = k === 'octopus' ? a.y - a.len * 0.4 : k === 'crab' || k === 'hermit' ? a.y - a.len * 0.3 : k === 'nudi' ? a.y - a.len * 0.2 : a.y;
+          if (Math.abs(x - a.x) < a.len * 0.52 + 8 && Math.abs(y - cy) < a.len * tall + 10) return a;
+        }
+        return null;
+      }
+      function tapStation(t){
+        TAPS.station++; station.taps++; bubbles(STATION.x, STATION.y - 40, 8, 30);
+        if (wrasse) wrasse.boost = t + 1;
+        const f = station.client;
+        if (f){ if (f.cs === 'roaming'){ f.cs = 'going'; } f.hurry = true; }
+        else soil(pick(ACTORS.filter(a => a.type === 'fish' && CLEAN_KINDS.indexOf(a.kind) >= 0 && !a.act)), true);
+      }
+      // a tap at (x, y): true if something of this world answered it — a creature, the
+      // station, an anemone, a clam, the chest (world b: the jar), a sea star, a colony.
+      // Only what is left over reaches the frame: the sun, the far reef, the open water
+      function whatAt(x, y){                                   // [what, which] — in the order a tap is answered
+        if ((x > SIGN.x && x < SIGN.x + SIGN.w && y > SIGN.y && y < SIGN.y + SIGN.h) || (wrasse && Math.hypot(x - wrasse.x, y - wrasse.y) < 34)) return ['station'];
+        const a = hitActor(x, y); if (a) return ['cast', a];
+        if (Math.abs(x - STATION.x) < 70 * CS + 10 && y > STATION.y - 74 && y < STATION.y + 40) return ['station'];
+        for (const an of ANEMS) if (Math.abs(x - an.x) < 92 * an.s && y > an.y - 116 * an.s && y < an.y + 6) return ['anemone', an];
+        for (const c of CLAMS) if (Math.abs(x - c.x) < 52 * c.s && Math.abs(y - (c.y - 16 * c.s)) < 38 * c.s) return ['clam', c];
+        if (Math.abs(x - CHEST.x) < 58 * CHEST.s && y > CHEST.y - 84 * CHEST.s && y < CHEST.y + 8) return ['chest'];
+        if (Math.abs(x - URN.x) < 86 * URN.s && y > URN.y - 66 * URN.s && y < URN.y + 10) return ['urn'];
+        for (const s of STARS) if (Math.hypot(x - s.x, (y - s.y) * 1.3) < 36 * s.s) return ['star', s];
+        for (const c of CORALS) if (Math.abs(x - c.x) < CORAL_R[c.k] * c.s && y > c.y - (CORAL_T[c.k] || 96) * c.s && y < c.y + 6) return ['coral', c];
+        return null;
+      }
+      me.whatAt = (x, y) => { const w = whatAt(x, y); return w ? w[0] : null; };
+      me.tap = function(x, y){
+        const t = NOW, w = whatAt(x, y); if (!w) return false;
+        const k = w[0], o = w[1];
+        if (k === 'station') tapStation(t);
+        else if (k === 'cast'){
+          TAPS.cast++;
+          if (o.spots && o.cs === 'roaming'){ o.cs = 'going'; o.hurry = true; bubbles(o.x, o.y, 4, 12); }          // a spotty fish goes to the station now
+          else startTrick(o, t);
+        } else if (k === 'anemone'){
+          TAPS.anemone++; bubbles(o.x, o.y - 70 * o.s, 6, 40);
+          for (const f of ACTORS) if (f.anem === o){ f.hiding = 0; f.boost = t + 2; f.tx = clamp(o.x + rnd(-1, 1) * 220, 30, DW - 30); f.ty = clamp(o.y - rnd(120, 300), WATER_TOP, SAND - 40); f.tMax = t + 4; f.best = 1e9; f.darted = t; f.soft = true; }
+        } else if (k === 'clam'){ TAPS.clam++; o.want = o.want ? 0 : 1; o.until = o.want ? t + 4 : 0; bubbles(o.x, o.y - 20, 4, 20); }
+        else if (k === 'chest'){
+          TAPS.chest++; chest.taps++; chest.want = 1; chest.until = t + 4.5; bubbles(CHEST.x, CHEST.y - 50 * CHEST.s, 12, 30);
+          for (let i = 0; i < 6; i++) fxp('spark', CHEST.x + rnd(-30, 30), CHEST.y - 50, { vx: rnd(-30, 30), vy: rnd(-90, -40), g: 60, life: 1.2, c: '#FFE27A', s: 1.2 });
+        } else if (k === 'urn'){                               // world b's jar: it breathes out a string of bubbles; the mandarinfish comes to look
+          TAPS.urn++; bubbles(URN.x + 76 * URN.s, URN.y - 34 * URN.s, 10, 10);
+          for (let i = 0; i < 5; i++) fxp('spark', URN.x + 70 * URN.s, URN.y - 30 * URN.s, { vx: rnd(10, 60), vy: rnd(-70, -20), g: 60, life: 1.1, c: '#BFF6FF', s: 1 });
+          const m = ACTORS.find(f => f.kind === 'mandarin' && !f.act); if (m){ m.tx = clamp(URN.x + 100 * URN.s, 30, DW - 30); m.ty = URN.y - 44 * URN.s; m.tMax = t + 6; m.best = 1e9; m.boost = t + 1.6; m.soft = true; }
+        } else if (k === 'star'){ TAPS.star++; o.kick = t; for (let i = 0; i < 5; i++) fxp('spark', o.x, o.y - 6, { vx: rnd(-50, 50), vy: rnd(-80, -30), g: 80, life: 1, c: '#FFF2A0' }); summonRumi(); }
+        else if (k === 'coral'){                               // a coral lets go a puff of spawn
+          TAPS.coral++;
+          for (let i = 0; i < 12; i++) fxp('egg', o.x + rnd(-1, 1) * CORAL_R[o.k] * o.s * 0.7, o.y - rnd(20, 70) * o.s, { vx: rnd(-10, 10), vy: rnd(-46, -18), life: rnd(2, 3.4), c: pick(['#FFD0E2', '#FFF2B8', '#D8F6EC']), s: rnd(0.6, 1.1) });
+        }
+        return true;
+      };
+
+      // ── what THE FRAME (which belongs to both worlds) asks of this one
+      function drawLayer(g, t, layer){ for (const a of ACTORS) if (a.layer === layer && !(a.hiding && layer === 2)) drawActor(g, a, t); }
+      me.step = (t, dt) => { NOW = t; bakeOne(); swayBudget = 1; stepCast(t, dt); };
+      me.drawFar = (g, t, dt, still) => {                      // 2 · the giant, far and high · 3 · the far school, already the water's colour
+        drawGiant(g, t, dt); drawLayer(g, t, -1); baseT(g);
+        if (isB && still && ARCH.w > 0){                       // world b: they pass BEHIND the arch — its own rock is laid back over them (a part of one layer)
+          const x0 = Math.max(0, RIGHT.x0 - 30), x1 = Math.min(DW, ARCH.x + ARCH.w * 2.6), y0 = Math.max(0, SAND - ARCH.h - 250 * RIGHT.k), y1 = 772, k = me.reefL.dpr;
+          g.drawImage(me.reefL.cv, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0); perf.blits++; perf.area += (x1 - x0) * (y1 - y0);
+        }
+      };
+      me.drawMid = (g, t) => {                                 // 5 · the school that weaves behind the fans · 6 · the swaying things
+        drawLayer(g, t, 0); baseT(g);
+        for (const an of ANEMS) drawSway(g, 'anemB', an.c, an.x, an.y, an.s, current(t, an.x, an.c));
+        for (const a of ACTORS) if (a.hiding) drawActor(g, a, t);            //     a clownfish tucked between the tentacles
+        baseT(g);
+        for (const an of ANEMS) drawSway(g, 'anemF', an.c, an.x, an.y, an.s, current(t, an.x, an.c + 1));
+        for (const p of PLANTS) drawSway(g, p.k, p.c, p.x, p.y, p.s, current(t, p.x, p.ph));
+      };
+      me.drawLit = drawLit;                                    // 7 · light crawling over the reef and the sand
+      me.drawNear = (g, t, dt) => {                            // 8 · the clams, the chest's lid · 9 · on the bottom · 10 · the fish and the visitors
+        if (!isB){ drawClams(g, t, dt); drawChestLid(g, t, dt); }
+        drawLayer(g, t, 1); drawLayer(g, t, 2); baseT(g);
+      };
+      me.drawFront = drawFront;                                // 11 · the two foreground corners
+      me.drawBubbles = drawBubbles;                            // 12 · bubbles, small particles
+      me.drawGlow = (g, k) => {                                // 14 · the reef's own light
+        if (L.glow > 0.02 && Q > 0 && k > 0.02){ g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = L.glow * 0.8 * k; g.drawImage(me.glowL.cv, 0, 0, DW, DH); g.restore(); perf.blits++; perf.area += DW * DH * 0.25; }
+      };
+      me.drawGlowers = (g, t) => { drawLayer(g, t, 3); baseT(g); if (!isB) drawSign(g, t); };     // 15 · what glows: the jellyfish, the sign
+      // ── parking. A world we are not in keeps its cast, its clock and (memory allowing)
+      //    its books exactly as they were; nothing of it is stepped until we are back
+      me.park = t => { if (me.parkedAt === null) me.parkedAt = t; };
+      me.resume = t => { if (me.parkedAt !== null){ me.tOff += t - me.parkedAt; me.parkedAt = null; } };
+      me.recast = () => { recast(); me.cast = true; };
+      me.reanchor = () => { for (const a of ACTORS) if (a.anem) a.anem = ANEMS[a.anemI] || a.anem; };
+      me.castN = () => ACTORS.length + (giant ? 1 : 0);
+      me.bubbles = bubbles;
+      me.wantBooks = () => { for (const a of ACTORS) bookOf(a); };
+      me.warm = () => {                                        // one bake, off stage: a flipbook, else a sway book (the journey calls this behind its curtain)
+        if (bakeOne()) return true;
+        swayBudget = 1;
+        for (const an of ANEMS){ if (!SWAYB['anemB' + an.c]){ swayBook('anemB', an.c); return true; } if (!SWAYB['anemF' + an.c]){ swayBook('anemF', an.c); return true; } }
+        for (const p of PLANTS) if (!SWAYB[p.k + p.c]){ swayBook(p.k, p.c); return true; }
+        return false;
+      };
+      me.dropBooks = () => { for (const k in SWAYB) delete SWAYB[k]; for (const k in SWAY) delete SWAY[k]; for (const k in BOOKS) delete BOOKS[k]; BAKE_Q.length = 0; };
+      me.queued = () => BAKE_Q.length;
+      me.bookStats = () => { let px = 0, nb = 0; for (const k in BOOKS){ const b = BOOKS[k]; if (b.ready){ nb++; px += b.cv.width * b.cv.height; } } return { nb, px, queue: BAKE_Q.length, any: Object.keys(BOOKS).length > 0 }; };
+      // ── this world's part of the hooks (window._reef4 forwards these to the world we are in)
+      me.api = {
+        actors: () => ACTORS.map(info),
+        fish: () => ACTORS.filter(a => a.type === 'fish').map(info),
+        counts: () => { const c = {}; for (const a of ACTORS) c[a.kind] = (c[a.kind] || 0) + 1; return c; },
+        act(who, type){ const a = typeof who === 'number' ? ACTORS[who] : ACTORS.find(m => m.kind === who && !m.act && !m.cs) || ACTORS.find(m => m.kind === who); if (!a) return false; a.act = null; a.fy = 1; a.rot = 0; return startTrick(a, NOW, type); },
+        visit(kind, o){ const v = spawnVisitor(kind, NOW, o); return v ? v.length : 0; },
+        giant(kind, o){ return !!spawnGiant(NOW, kind, o); },
+        giantNow: () => giant ? { kind: giant.kind, x: giant.x, y: giant.y } : null,
+        station: () => { const f = station.client; return { x: STATION.x, y: STATION.y, cleaner: wrasse ? { x: wrasse.x, y: wrasse.y, nibbling: station.nibbling } : null, client: f ? { kind: f.kind, cs: f.cs } : null,
+          dirty: ACTORS.filter(a => a.spots && a.spots.some(p => p.k > 0.02)).map(a => a.kind), served: station.served, taps: station.taps, sign: { lit: station.sign.lit, x: SIGN.x, y: SIGN.y, w: SIGN.w, h: SIGN.h } }; },
+        soil(kind){ return soil(ACTORS.find(a => a.type === 'fish' && a.kind === kind && !a.spots), false); },
+        poop(){ const f = ACTORS.find(a => a.type === 'fish' && !a.act && !a.cs); if (f) poop(f, NOW); return !!f; },
+        poops: () => poops,
+        clams: () => CLAMS.map(c => ({ open: c.open, want: c.want })), chest: () => ({ open: chest.open, want: chest.want, taps: chest.taps }),
+        bubbles: () => BUB.length, particles: () => FXP.length,
+        stationXY: () => XY(STATION.x, STATION.y - 6), signXY: () => XY(SIGN.x + SIGN.w / 2, SIGN.y + SIGN.h / 2),
+        anemXY: i => { const an = ANEMS[i || 0]; return an ? XY(an.x, an.y - 20 * an.s) : null; },
+        clamXY: i => { const c = CLAMS[i || 0]; return c ? XY(c.x, c.y - 16 * c.s) : null; },
+        chestXY: () => XY(CHEST.x, CHEST.y - 30 * CHEST.s),
+        urnXY: () => XY(URN.x, URN.y - 30 * URN.s),
+        starXY: i => { const s = STARS[i || 0]; return XY(s.x, s.y); },
+        coralXY: i => { const c = CORALS[i || 0]; return XY(c.x, c.y - 30 * c.s); },
+        hitAt(cx, cy){ const a = hitActor((cx - OX) / S, (cy - OY) / S); return a ? a.kind : null; },
+        worldTime: () => NOW,
+        archXY: () => XY(ARCH.x, SAND - ARCH.h * 0.5), denXY: () => XY(DEN.x, DEN.y),
+        anchors: () => ({ station: Object.assign({}, STATION), chest: Object.assign({}, CHEST), arch: Object.assign({}, ARCH), den: Object.assign({}, DEN), eels: Object.assign({}, EELS), urn: Object.assign({}, URN),
+                          anemones: ANEMS.length, plants: PLANTS.length, corals: CORALS.length, clams: CLAMS.length, stars: STARS.length, kinds: Array.from(new Set(CORALS.map(c => c.k))).sort() }),
+      };
+      return me;
+      }      // ── end of makeWorld
 
       // ── plankton: a handful of drifting specks (one batched path); at night they
       //    are the sea's own stars — drawn after the hour's gradient, glowing
@@ -1738,9 +2430,41 @@
       // ══════════════════════════════════════════════════════════════════════
       // THE FRAME — a fixed, short list of things, in order
       // ══════════════════════════════════════════════════════════════════════
-      let BT = 1, BX = 0, BY = 0;                              // the frame's base transform (set each frame)
+      let BT = 1, BX = 0, BY = 0;                              // the frame's base transform (set each frame; on a journey it also carries a world's zoom)
+      const baseT = g => g.setTransform(BT, 0, 0, BT, BX, BY);
       const nextKeyFrom = v => { for (const K of KEYS) if (K.at > v + 0.01) return K.at; return KEYS[0].at + 1; };
       const nextHour = t => { todTween = { from: tod, to: nextKeyFrom(tod), t0: t, dur: 2.2 }; };
+      // ── the sea's own light, the same in both worlds: the sun's rays (two baked
+      //    fans, cross-fading) and the hour's gradient
+      const RAY = [mkCanvas(256, 256), mkCanvas(256, 256)], gradeL = makeLayer(4, 64, 1);
+      function bakeRays(){                                     // two different fans; the frame cross-fades between them
+        const col = mixc([255, 255, 244], [255, 196, 120], L.warm), cs = (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0);
+        for (let i = 0; i < 2; i++){
+          const tmp = mkCanvas(128, 128), g = tmp.getContext('2d'), R = makeRng(200 + i * 17);
+          for (let k = 0; k < 13; k++){
+            const a = 0.42 + (k + R() * 0.8) / 13 * 1.4, wd = 0.014 + R() * R() * 0.06, l = 120 + R() * 60, al = 0.3 + R() * 0.5;
+            g.fillStyle = lg(g, 30, -8, 30 + Math.cos(a) * l, -8 + Math.sin(a) * l, [[0, 'rgba(' + cs + ',' + al + ')'], [0.4, 'rgba(' + cs + ',' + al * 0.55 + ')'], [1, 'rgba(' + cs + ',0)']]);
+            g.beginPath(); g.moveTo(30, -8); g.lineTo(30 + Math.cos(a - wd) * l, -8 + Math.sin(a - wd) * l); g.lineTo(30 + Math.cos(a + wd) * l, -8 + Math.sin(a + wd) * l); g.closePath(); g.fill();
+          }
+          const c = RAY[i].getContext('2d'); c.clearRect(0, 0, 256, 256); c.imageSmoothingQuality = 'high'; c.drawImage(softCopy(tmp, 2), 0, 0, 256, 256);
+        }
+      }
+      function drawRays(g, t, night){
+        if (Q === 0) return;
+        const k = night ? L.moon * 0.5 : L.ray; if (k <= 0.02) return;
+        const w = Math.min(DW * 1.05, 1500), h = 860, x0 = SUN.x - w * (30 / 128), sway = Math.sin(t * 0.17) * 18;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < (Q === 2 ? 2 : 1); i++){
+          g.globalAlpha = k * (night ? 0.16 : 0.2) * (0.55 + 0.45 * Math.sin(t * 0.43 + i * Math.PI));
+          g.drawImage(RAY[i], x0 + (i ? -sway : sway), -50, w, h); perf.blits++; perf.area += Math.min(w, DW) * h;
+        }
+        g.restore();
+      }
+      function paintGrade(){
+        const g = gradeL.cx; g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = lg(g, 0, 0, 0, 64, [[0, rgb(L.ovT)], [0.5, rgb(mixc(L.ovT, L.ovB, 0.6))], [1, rgb(L.ovB)]]); g.fillRect(0, 0, 4, 64);
+        bakeRays();
+      }
       let gradeSig = '';
       function updateLook(){
         const key = Math.floor(tod * KEYS.length * 24);
@@ -1749,7 +2473,187 @@
         const sig = rgb(L.ovT) + rgb(L.ovB) + L.warm.toFixed(2);
         if (sig !== gradeSig){ gradeSig = sig; paintGrade(); }       // two tiny canvases — never the reef itself
       }
-      function drawLayer(g, t, layer){ for (const a of ACTORS) if (a.layer === layer && !(a.hiding && layer === 2)) drawActor(g, a, t); }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // THE STILL PICTURE — one opaque layer for whichever world we are in,
+      // COMPOSED (never painted) from the shared water and the worlds' own
+      // layers: the water and the reef beyond · the OTHER world's silhouette,
+      // small and far, its feet in haze · this world's water colour · its sand
+      // · its reef · its floor. Five image blits; a journey ends with one.
+      // ══════════════════════════════════════════════════════════════════════
+      let cur = null, backL = null, bgL = null, farHit = null, farA = 0;      // farA: how much of the far reef has come out of the blue (it is baked after the world we are in)
+      // world w's silhouette at s of its size about the far point (s = FAR.f: where it stands as the far reef)
+      function drawSil(g, w, s, a){
+        if (!w.silL || a <= 0.004) return;
+        g.globalAlpha = a; g.drawImage(w.silL.cv, FAR.px * (1 - s), FAR.py * (1 - s), DW * s, DH * s); g.globalAlpha = 1;
+        perf.blits++; perf.area += DW * DH * s * s * 0.5;
+      }
+      function composeStill(){
+        const w = cur, g = bgL.cx;
+        g.setTransform(bgL.dpr, 0, 0, bgL.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        if (w.sheet(g)){ farHit = null; return; }
+        g.drawImage(backL.cv, 0, 0, DW, DH);
+        drawSil(g, other(w), FAR.f, farA); farHaze(g); tint(g, w, 1);
+        w.drawSandBack(g, 1);
+        g.drawImage(w.reefL.cv, 0, 0, DW, DH);
+        g.drawImage(w.floorL.cv, 0, FLOOR_Y, DW, DH - FLOOR_Y);
+        if (farA >= 1) bakeFarHit(); else farHit = null;       // it can be gone to once it is all there
+      }
+      // where the far reef can be SEEN (and so tapped): its silhouette, less the sand,
+      // this world's reef, its plants and its floor — a small map of yes and no, and
+      // the points along its visible crest (where it glints)
+      function bakeFarHit(){
+        const k = 1 / 6, w = Math.ceil(DW * k), h = Math.ceil(DH * k), cv = mkCanvas(w, h), c = cv.getContext('2d', { willReadFrequently: true });
+        c.scale(k, k); drawSil(c, other(cur), FAR.f, 1);
+        c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
+        sandPath(c, sandTop); c.fill(); cur.drawShape(c); c.drawImage(cur.floorL.cv, 0, FLOOR_Y, DW, DH - FLOOR_Y);          // (the plants too: a tap on a sea fan is not a tap on what stands behind it)
+        const d = c.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); let n = 0;
+        for (let i = 0; i < a.length; i++) if (d[i * 4 + 3] > 150){ a[i] = 1; n++; }
+        const crest = [];
+        for (let x = 2; x < w - 2; x += 3) for (let y = 1; y < h - 3; y++) if (a[y * w + x]){ if (a[(y + 2) * w + x]) crest.push([x / k, y / k]); break; }
+        farHit = { w, h, k, a, n, crest, best: null };
+      }
+      function hitFar(x, y){                                   // is (x, y) on the far reef? (a finger's width of grace round its edge)
+        const F = farHit; if (!F) return false;
+        const cx = Math.round(x * F.k), cy = Math.round(y * F.k); let n = 0;
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++){ const px = cx + i, py = cy + j; if (px >= 0 && py >= 0 && px < F.w && py < F.h && F.a[py * F.w + px]) n++; }
+        return n >= 5;
+      }
+      // the far reef's roomiest visible spots, best first (the hooks hand one to a test)
+      function farSpots(){
+        const F = farHit; if (!F) return [];
+        if (!F.best){
+          const out = [];
+          for (let y = 3; y < F.h - 3; y++) for (let x = 3; x < F.w - 3; x++){
+            if (!F.a[y * F.w + x]) continue;
+            let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += F.a[(y + j) * F.w + x + i];
+            if (n >= 24) out.push([n, x / F.k, y / F.k]);
+          }
+          out.sort((p, q) => q[0] - p[0]); F.best = out;
+        }
+        return F.best;
+      }
+      // now and then the far reef catches the light — a twinkle on its crest: it can be gone to
+      let glintAt = 5, glint = null;
+      function drawGlints(g, t){
+        const F = farHit; if (!F || !F.crest.length || L.day < 0.2) return;
+        if (!glint && t > glintAt){ const p = F.crest[Math.floor(Math.random() * F.crest.length)]; glint = { x: p[0], y: p[1] + 5, t0: t, dur: 1.7 }; }
+        if (!glint) return;
+        const k = (t - glint.t0) / glint.dur; if (k >= 1 || k < 0){ glint = null; glintAt = t + rnd(3.5, 8); return; }
+        const a = Math.sin(Math.PI * k) * L.day; glow(g, 'aqua', glint.x, glint.y, 64, 0.34 * a); glow(g, 'white', glint.x, glint.y, 20 + 22 * a, 0.8 * a); perf.blits += 2;
+      }
+
+      // ══════════════════════════════════════════════════════════════════════
+      // THE JOURNEY — a tap on the far reef and we swim there. For a little
+      // over two seconds the frame is composed live from the two worlds' own
+      // layers: the world we leave shrinks toward the far point and gives up its
+      // colours to its silhouette's one tone; the far reef grows from that same
+      // point and takes its colours; the sand and the water's colour cross-fade;
+      // a blue haze and a rush of bubbles close over the middle. There the two
+      // reefs — both pure silhouettes by then, and the same size — change places
+      // (which of them stands behind the sand), and the casts change over: the
+      // world we left is parked, the one we reach wakes exactly as it was left.
+      // Its last frame IS the new still. Taps are ignored on the way.
+      // ══════════════════════════════════════════════════════════════════════
+      const TRIP_SEC = 2.3, BOOK_CAP_MP = IS_TOUCH ? 9 : 14;   // megapixels of flipbooks kept for the two worlds together
+      let trip = null, GL = null, GLx = null, trips = 0, lean = false, hold = null;      // hold: a journey frozen at one point of its way (the harness and the tests look at it)
+      const easeIO = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      function midTrip(t){ trip.mid = true; trip.from.park(t); trip.to.resume(t); }
+      function endTrip(){
+        const T = trip; trip = null; cur = T.to; farA = 1; composeStill(); glint = null; glintAt = lastT + 4;
+        // both worlds keep their flipbooks while there is room; past that the parked world's go (and are baked again behind the next journey's curtain)
+        if ((T.from.bookStats().px + cur.bookStats().px) / 1e6 > BOOK_CAP_MP){ T.from.dropBooks(); lean = true; }
+        warmTs = 0; idle = true;
+      }
+      function travel(o){
+        if (trip || stopped || !cur) return false;
+        const to = other(cur);
+        cur.makeSil(); to.makeSil(); to.makeNear(); farA = 1;  // long done in idle slices — here only if the journey was asked for in the first seconds
+        if (!to.cast) to.recast(); else to.reanchor();
+        to.wantBooks();
+        trip = { from: cur, to, t0: lastT, dur: TRIP_SEC, mid: false };
+        trips++; perf.tripN = 0; perf.tripSum = 0; perf.tripMax = 0;
+        if (o && o.instant){ midTrip(lastT); endTrip(); }
+        return true;
+      }
+      // a reef on its way: its own colours under the veil v of its silhouette, s of its size; as it goes its feet sink behind the sand
+      function reefAt(g, w, s, v){
+        const ox = FAR.px * (1 - s), oy = FAR.py * (1 - s), ys = Math.min(DH, (lerp(DH, 750, v) - oy) / s);
+        if (v < 0.995){ const R0 = w.reefL; g.drawImage(R0.cv, 0, 0, R0.cv.width, ys * R0.dpr, ox, oy, DW * s, ys * s); perf.blits++; perf.area += DW * ys * s * s; }
+        if (v > 0.004){ const S0 = w.silL; g.globalAlpha = v; g.drawImage(S0.cv, 0, 0, S0.cv.width, ys * S0.dpr, ox, oy, DW * s, ys * s); g.globalAlpha = 1; perf.blits++; perf.area += DW * ys * s * s * 0.5; }
+      }
+      function floorAt(g, w, s, a){
+        if (a <= 0.01) return;
+        g.globalAlpha = a; g.drawImage(w.floorL.cv, FAR.px * (1 - s), FAR.py * (1 - s) + FLOOR_Y * s, DW * s, (DH - FLOOR_Y) * s); g.globalAlpha = 1; perf.blits++; perf.area += DW * (DH - FLOOR_Y) * s * s;
+      }
+      // the rush of bubbles: they stream out of the far point and past us, growing as they come
+      function drawCurtain(g, e, h){
+        if (h <= 0.02) return;
+        const R = makeRng(977), n = Q === 0 ? 40 : 96, cx = FAR.px, cy = Math.min(FAR.py, 640) - 60, span = Math.hypot(DW, DH) * 0.66;
+        glow(g, 'aqua', cx, cy, 420 + 320 * e, 0.4 * h); glow(g, 'white', cx, cy, 170 + 130 * e, 0.34 * h);
+        if (Q > 0){                                            // fine streaks running out from the far point: we are moving
+          g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.strokeStyle = 'rgba(200,240,255,' + (0.13 * h).toFixed(3) + ')';
+          for (let w = 0; w < 3; w++){
+            g.lineWidth = 1 + w * 1.3; g.beginPath();
+            for (let i = 0; i < 12; i++){ const a = R() * TAU, sp = 0.6 + R(), u = (R() + e * sp * 1.6) % 1, r0 = (0.08 + u * 0.9) * span, r1 = r0 + (30 + R() * 110) * (0.3 + u * 1.4);
+              g.moveTo(cx + Math.cos(a) * r0 * 1.25, cy + Math.sin(a) * r0 * 0.8); g.lineTo(cx + Math.cos(a) * r1 * 1.25, cy + Math.sin(a) * r1 * 0.8); }
+            g.stroke();
+          }
+          g.restore();
+        }
+        g.lineWidth = 1.5; g.fillStyle = 'rgba(255,255,255,' + (0.22 * h).toFixed(3) + ')'; g.strokeStyle = 'rgba(255,255,255,' + (0.7 * h).toFixed(3) + ')'; g.beginPath();
+        const hi = [];
+        for (let i = 0; i < n; i++){
+          const a = R() * TAU, sp = 0.5 + R(), u = (R() + e * (1.3 + sp)) % 1, d = (0.04 + u * u) * span, r = (1.6 + R() * 7.4) * (0.4 + u * 2.1);
+          const x = cx + Math.cos(a) * d * 1.25, y = cy + Math.sin(a) * d * 0.8 - e * 70 * sp;
+          g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); if (r > 5) hi.push(x - r * 0.36, y - r * 0.4, r * 0.24);
+        }
+        g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,' + (0.8 * h).toFixed(3) + ')'; g.beginPath(); for (let i = 0; i < hi.length; i += 3){ g.moveTo(hi[i] + hi[i + 2], hi[i + 1]); g.arc(hi[i], hi[i + 1], hi[i + 2], 0, TAU); } g.fill();     // each big bubble's own glint
+      }
+      function drawJourney(g, T, V, e, t, tw, dt){
+        const D = T.from, A = T.to, f = FAR.f, sd = Math.pow(f, e), sa = Math.pow(f, 1 - e), first = !T.mid;
+        const vD = smooth(e / 0.46), vA = 1 - smooth((e - 0.54) / 0.46);       // how far each reef has gone over to its silhouette
+        const zs = first ? sd : sa, kV = 1 - (first ? vD : vA);                // the zoom and the presence of the world whose cast is on stage
+        // the water and the reef beyond; the reef that is (for now) the far one; the water between; the water's colour
+        g.drawImage(backL.cv, 0, 0, DW, DH); perf.blits++; perf.area += DW * DH;
+        drawSil(g, first ? A : D, first ? sa : sd, 1); farHaze(g);
+        tint(g, D, 1 - e); tint(g, A, e);
+        // the sand: one world's under the other's
+        D.drawSandBack(g, 1); if (e > 0.01) A.drawSandBack(g, smooth(e));
+        // a layer of our own to compose a world's parts in, so that they can be cut and faded as one
+        if (!GL || GL.width !== canvas.width || GL.height !== canvas.height){ GL = mkCanvas(canvas.width, canvas.height); GLx = GL.getContext('2d'); }
+        const bt = BT, bx = BX, by = BY, zoom = () => { BT = bt * zs; BX = bx + bt * FAR.px * (1 - zs); BY = by + bt * FAR.py * (1 - zs); }, unzoom = () => { BT = bt; BX = bx; BY = by; };
+        const group = (a, paint) => {
+          const c = GLx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, GL.width, GL.height);
+          paint(c);
+          g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a; g.drawImage(GL, 0, 0); g.globalAlpha = 1; baseT(g); perf.blits++; perf.area += DW * DH;
+        };
+        // the reef that is (for now) the near one, with its floor. A reef runs on past the picture's sides: once it is smaller than the
+        // picture its two ends would show as straight cuts — they are feathered away into the water instead
+        const feather = c => {
+          const m = DW * zs * (SIL_EDGE() + 0.04) * clamp01((1 - zs) / (1 - f) * 3); if (m <= 0.5) return;
+          const x0 = FAR.px * (1 - zs), x1 = x0 + DW * zs; baseT(c); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out';
+          c.fillStyle = lg(c, x0, 0, x0 + m, 0, [[0, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(-DW, 0, x0 + m + DW, DH);
+          c.fillStyle = lg(c, x1 - m, 0, x1, 0, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,1)']]); c.fillRect(x1 - m, 0, DW * 2, DH);
+          c.globalCompositeOperation = 'source-over';
+        };
+        group(1, c => { const N = first ? D : A, v = first ? vD : vA; baseT(c); reefAt(c, N, zs, v); floorAt(c, N, zs, 1 - v); feather(c); });
+        drawRays(g, t, false);
+        zoom(); baseT(g); V.drawLit(g, tw, kV * clamp01(1 - (1 - zs) * 5)); unzoom(); baseT(g);
+        // the living things of the world on stage, zoomed with it
+        const day = L.ovA < 0.15;
+        if (kV > 0.01) group(kV, c => { zoom(); baseT(c); V.drawFar(c, tw, dt, false); V.drawMid(c, tw); V.drawNear(c, tw, dt); V.drawBubbles(c, tw, dt); if (day) V.drawGlowers(c, tw); unzoom(); feather(c); });
+        V.drawFront(g, kV);
+        drawPlankton(g, t, false);
+        // the haze, the rush of bubbles
+        const h = Math.pow(Math.sin(Math.PI * e), 0.8);
+        g.fillStyle = rgb(mixc(waterAt(430), [200, 240, 255], 0.12), 0.86 * h); g.fillRect(0, 0, DW, DH); perf.area += DW * DH;
+        drawCurtain(g, e, h);
+        if (L.ovA > 0.012){ g.globalAlpha = L.ovA; g.drawImage(gradeL.cv, 0, 0, DW, DH); g.globalAlpha = 1; perf.blits++; perf.area += DW * DH; }
+        zoom(); baseT(g); V.drawGlow(g, kV); unzoom(); baseT(g);
+        if (!day && kV > 0.01) group(kV, c => { zoom(); baseT(c); V.drawGlowers(c, tw); unzoom(); });
+      }
       function renderFrame(t){
         const dt = Math.min(0.05, Math.max(0.001, t - lastT)); lastT = t;
         if (todTween){
@@ -1758,35 +2662,34 @@
           if (k >= 1) todTween = null;
         } else tod = (tod + dt / DAY_SEC * todSpeed) % 1;
         updateLook();
-        bakeOne(); swayBudget = 1;
-        stepCast(t, dt);
+        let e = 0;
+        if (trip){                                             // a journey: its halfway point, its end
+          const p = hold !== null ? hold : clamp01((t - trip.t0) / trip.dur);
+          if (!trip.mid && p >= 0.5) midTrip(t);
+          if (p >= 1) endTrip(); else { e = easeIO(p); if (!trip.mid) trip.to.warm(); }
+        }
+        const T = trip, V = T ? (T.mid ? T.to : T.from) : cur, tw = t - V.tOff;     // the world on stage, and its own clock
+        V.step(tw, dt);
         perf.blits = 0; perf.live = 0; perf.area = 0;
 
         const g = ctx;
         BT = DPR * S; BX = DPR * OX; BY = DPR * OY; baseT(g);
         g.globalAlpha = 1; g.imageSmoothingEnabled = true;
-        g.drawImage(bgL.cv, 0, 0, DW, DH); perf.blits++; perf.area += DW * DH;                    // 1 · the whole still picture (opaque)
-        drawGiant(g, t, dt);                                                 // 2 · a whale or an orca, far and high
-        drawLayer(g, t, -1); baseT(g);                                       // 3 · the far school, already the water's colour
-        drawRays(g, t, false);                                               // 4 · the sun's rays
-        drawLayer(g, t, 0); baseT(g);                                        // 5 · the school that weaves behind the fans
-        for (const an of ANEMS) drawSway(g, 'anemB', an.c, an.x, an.y, an.s, current(t, an.x, an.c));
-        for (const a of ACTORS) if (a.hiding) drawActor(g, a, t);            //     a clownfish tucked between the tentacles
-        baseT(g);
-        for (const an of ANEMS) drawSway(g, 'anemF', an.c, an.x, an.y, an.s, current(t, an.x, an.c + 1));
-        for (const p of PLANTS) drawSway(g, p.k, p.c, p.x, p.y, p.s, current(t, p.x, p.ph));   // 6 · the swaying things
-        drawLit(g, t);                                                       // 7 · light crawling over the reef and the sand
-        drawClams(g, t, dt); drawChestLid(g, t, dt);                         // 8 · the clams, the chest's lid
-        drawLayer(g, t, 1);                                                  // 9 · on the bottom: octopus, seahorse, crabs
-        drawLayer(g, t, 2);                                                  // 10 · the fish and the visitors
-        baseT(g);
-        drawFront(g);                                                        // 11 · the two foreground corners
-        drawPlankton(g, t, false); drawBubbles(g, t, dt);                    // 12 · specks, bubbles, small particles
-        if (L.ovA > 0.012){ g.globalAlpha = L.ovA; g.drawImage(gradeL.cv, 0, 0, DW, DH); g.globalAlpha = 1; perf.blits++; perf.area += DW * DH; }   // 13 · the hour: one gradient over everything
-        if (L.glow > 0.02 && Q > 0){ g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = L.glow * 0.8; g.drawImage(glowL.cv, 0, 0, DW, DH); g.restore(); perf.blits++; perf.area += DW * DH * 0.25; }   // 14 · the reef's own light
-        drawLayer(g, t, 3);                                                  // 15 · what glows: the jellyfish, the sign, the plankton, the moon
-        baseT(g);
-        drawSign(g, t);
+        if (T) drawJourney(g, T, V, e, t, tw, dt);
+        else {
+          g.drawImage(bgL.cv, 0, 0, DW, DH); perf.blits++; perf.area += DW * DH;                    // 1 · the whole still picture (opaque)
+          V.drawFar(g, tw, dt, true);                                          // 2 · a giant, far and high · 3 · the far school, already the water's colour
+          drawGlints(g, t);                                                    //     (a twinkle on the far reef, now and then)
+          drawRays(g, t, false);                                               // 4 · the sun's rays
+          V.drawMid(g, tw);                                                    // 5 · the school that weaves behind the fans · 6 · the swaying things
+          V.drawLit(g, tw, 1);                                                 // 7 · light crawling over the reef and the sand
+          V.drawNear(g, tw, dt);                                               // 8 · clams, the chest's lid · 9 · on the bottom · 10 · the fish and the visitors
+          V.drawFront(g, 1);                                                   // 11 · the two foreground corners
+          drawPlankton(g, t, false); V.drawBubbles(g, tw, dt);                 // 12 · specks, bubbles, small particles
+          if (L.ovA > 0.012){ g.globalAlpha = L.ovA; g.drawImage(gradeL.cv, 0, 0, DW, DH); g.globalAlpha = 1; perf.blits++; perf.area += DW * DH; }   // 13 · the hour: one gradient over everything
+          V.drawGlow(g, 1);                                                    // 14 · the reef's own light
+          V.drawGlowers(g, tw);                                                // 15 · what glows: the jellyfish, the sign, the plankton, the moon
+        }
         drawPlankton(g, t, true);
         drawRays(g, t, true);
         glow(g, 'white', SUN.x, 14, 150, 0.3 * L.ray * (0.8 + 0.2 * Math.sin(t * 1.7)));
@@ -1802,16 +2705,19 @@
         rafId = requestAnimationFrame(frame);
         if (t0 === null) t0 = ts;
         if (!warmTs) warmTs = ts;
-        const warming = ts - warmTs < 1500 || BAKE_Q.length > 0 || perf.drawn < 40;                // baking the books is a one-off — not a reason to drop quality
+        const warming = ts - warmTs < 1500 || !!trip || idle || cur.queued() > 0 || perf.drawn < 40;      // baking the books is a one-off — not a reason to drop quality; nor is a journey
         if (prevTs && !warming) perf.gapEma += ((ts - prevTs) - perf.gapEma) * 0.08;
         prevTs = ts; perf.frames++;
         if (warming){ perf.gapEma = 16.7; perf.costEma = 0; }
         if (perf.halfRate && ts - lastDrawTs < perf.gapEma * 1.5) return;
         lastDrawTs = ts;
-        const c0 = performance.now();
+        const c0 = performance.now(), onTrip = !!trip;
         try { renderFrame((ts - t0) / 1000); }
         catch (e){ if (!errLogged){ errLogged = true; console.error('reef4 frame error', e); } }
-        if (!warming) perf.costEma += ((performance.now() - c0) - perf.costEma) * 0.08;
+        const c1 = performance.now() - c0;
+        if (onTrip){ perf.tripN++; perf.tripSum += c1; perf.tripMax = Math.max(perf.tripMax, c1); }      // what a frame of the journey costs (its own count: a journey is 'warming')
+        if (!warming) perf.costEma += (c1 - perf.costEma) * 0.08;
+        if (idle && !trip && perf.drawn > 24 && cur.queued() === 0){ const i0 = performance.now(); idle = idleWork(); perf.idleMax = Math.max(perf.idleMax, performance.now() - i0); }
         if (ts - lastGov > 1000 && !warming){
           lastGov = ts;
           const heavy = perf.costEma > 5 || perf.gapEma > 19.5, calm = perf.costEma <= 3 && perf.gapEma <= 18;
@@ -1822,70 +2728,58 @@
           }
         }
       }
+      // IDLE WORK. Only the world we are in is baked at once (init stays as short as it
+      // was with one world). Everything else is made a few ms at a time, a slice a frame,
+      // once this world's own books are done — in this order: the OTHER world's reef and
+      // silhouette (the far reef: it comes out of the blue as soon as it is there) · this
+      // world's own silhouette · the rest of the other world's layers · (memory allowing)
+      // its cast and their books — so a journey has nothing left to bake. false = all done
+      let idle = true;
+      const IDLE_MS = 5;
+      function idleWork(){
+        const o = other(cur), b = perf.bakes;
+        if (!o.silDone()){ o.makeSil(IDLE_MS); perf.bakes = b; return true; }
+        if (farA < 1){ if (perf.frames % 2 === 0){ farA = Math.min(1, farA + 0.1); composeStill(); } return true; }
+        if (!cur.silDone()){ cur.makeSil(IDLE_MS); perf.bakes = b; return true; }
+        if (!o.nearDone()){ o.makeNear(IDLE_MS); perf.bakes = b; return true; }
+        if (!rigsReady || lean || cur.bookStats().px / 1e6 > BOOK_CAP_MP * 0.5) return false;
+        if (perf.frames % 3) return true;                      // a book is a bigger piece of work: one every third frame
+        if (!o.cast){ o.recast(); o.wantBooks(); return true; }
+        const more = o.warm(); perf.bakes = b;
+        return more;
+      }
       function resize(){
+        const b0 = performance.now();
+        if (trip){ const T = trip; if (!T.mid) midTrip(lastT); trip = null; cur = T.to; }         // a journey under way simply arrives
         W = innerWidth; H = innerHeight; DPR = pickDPR();
         canvas.width = Math.max(1, Math.round(W * DPR)); canvas.height = Math.max(1, Math.round(H * DPR));
         DW = Math.max(400, Math.min(2400, Math.round(DH * W / Math.max(1, H)))); AXK = Math.min(1, DW / DW0);
         S = H / DH; OX = (W - DW * S) / 2; OY = 0; LD = DPR * S;
-        for (const k in SWAYB) delete SWAYB[k];
-        for (const k in BOOKS) delete BOOKS[k];
-        BAKE_Q.length = 0;                                     // sprites and books are baked at the screen's resolution
-        const relaid = DW !== layoutDW;
+        const relaid = DW !== layoutDW, o = other(cur);
         if (relaid) layoutBase();
-        bakePicture(); gradeSig = ''; lookKey = -1; updateLook();
-        if (relaid) recast(); else for (const a of ACTORS) if (a.anem) a.anem = ANEMS[a.anemI] || a.anem;
-        warmTs = 0;
+        cur.dropBooks(); o.dropBooks();                        // sprites and books are baked at the screen's resolution
+        for (const k in stepMs) delete stepMs[k];
+        backL = makeLayer(DW, DH, LD, true); paintWater(backL.cx); paintFar(backL.cx);
+        bgL = makeLayer(DW, DH, LD, true); GL = GLx = null;
+        cur.rebake(); o.rebake();
+        cur.makeNear();                                        // the world we are in, whole and now; everything else in idle slices (idleWork)
+        farA = 0; composeStill();
+        perf.bakes++; perf.bakeMs = performance.now() - b0;
+        gradeSig = ''; lookKey = -1; updateLook();
+        if (relaid){ cur.recast(); o.cast = false; } else { cur.reanchor(); o.reanchor(); }
+        warmTs = 0; idle = true; lean = false;
       }
 
-
-      // ── taps
-      const TAPS = { cast: 0, station: 0, anemone: 0, clam: 0, chest: 0, star: 0, coral: 0, hour: 0, water: 0 };
-      function hitActor(x, y){
-        for (let i = ACTORS.length - 1; i >= 0; i--){
-          const a = ACTORS[i], tall = a.kind === 'jelly' || a.kind === 'seahorse' ? 0.6 : a.type === 'rig' ? 0.42 : 0.34;
-          const cy = a.kind === 'octopus' ? a.y - a.len * 0.4 : a.kind === 'crab' ? a.y - a.len * 0.3 : a.y;
-          if (Math.abs(x - a.x) < a.len * 0.52 + 8 && Math.abs(y - cy) < a.len * tall + 10) return a;
-        }
-        return null;
-      }
-      function tapStation(t){
-        TAPS.station++; station.taps++; bubbles(STATION.x, STATION.y - 40, 8, 30);
-        if (wrasse) wrasse.boost = t + 1;
-        const f = station.client;
-        if (f){ if (f.cs === 'roaming'){ f.cs = 'going'; } f.hurry = true; }
-        else soil(pick(ACTORS.filter(a => a.type === 'fish' && CLEAN_KINDS.indexOf(a.kind) >= 0 && !a.act)), true);
-      }
+      // ── taps. What is ALIVE or can be played with answers first (the world's own
+      //    tap); then the sun; only then the far reef — and last the open water
       function onClick(e){
         if (stopped || !e.target || !e.target.closest || e.target.closest(UI_SEL)) return;
+        if (trip) return;                                      // on the way nothing answers
         const x = (e.clientX - OX) / S, y = (e.clientY - OY) / S, t = lastT;
-        if ((x > SIGN.x && x < SIGN.x + SIGN.w && y > SIGN.y && y < SIGN.y + SIGN.h) || (wrasse && Math.hypot(x - wrasse.x, y - wrasse.y) < 34)){ tapStation(t); return; }
-        const a = hitActor(x, y);
-        if (a){
-          TAPS.cast++;
-          if (a.spots && a.cs === 'roaming'){ a.cs = 'going'; a.hurry = true; bubbles(a.x, a.y, 4, 12); }          // a spotty fish goes to the station now
-          else startTrick(a, t);
-          return;
-        }
-        if (Math.abs(x - STATION.x) < 70 * CS + 10 && y > STATION.y - 74 && y < STATION.y + 40){ tapStation(t); return; }
-        for (const an of ANEMS) if (Math.abs(x - an.x) < 92 * an.s && y > an.y - 116 * an.s && y < an.y + 6){
-          TAPS.anemone++; bubbles(an.x, an.y - 70 * an.s, 6, 40);
-          for (const f of ACTORS) if (f.anem === an){ f.hiding = 0; f.boost = t + 2; f.tx = clamp(an.x + rnd(-1, 1) * 220, 30, DW - 30); f.ty = clamp(an.y - rnd(120, 300), WATER_TOP, SAND - 40); f.tMax = t + 4; f.best = 1e9; f.darted = t; f.soft = true; }
-          return;
-        }
-        for (const c of CLAMS) if (Math.abs(x - c.x) < 52 * c.s && Math.abs(y - (c.y - 16 * c.s)) < 38 * c.s){ TAPS.clam++; c.want = c.want ? 0 : 1; c.until = c.want ? t + 4 : 0; bubbles(c.x, c.y - 20, 4, 20); return; }
-        if (Math.abs(x - CHEST.x) < 58 * CHEST.s && y > CHEST.y - 84 * CHEST.s && y < CHEST.y + 8){
-          TAPS.chest++; chest.taps++; chest.want = 1; chest.until = t + 4.5; bubbles(CHEST.x, CHEST.y - 50 * CHEST.s, 12, 30);
-          for (let i = 0; i < 6; i++) fxp('spark', CHEST.x + rnd(-30, 30), CHEST.y - 50, { vx: rnd(-30, 30), vy: rnd(-90, -40), g: 60, life: 1.2, c: '#FFE27A', s: 1.2 });
-          return;
-        }
-        for (const s of STARS) if (Math.hypot(x - s.x, (y - s.y) * 1.3) < 36 * s.s){ TAPS.star++; s.kick = t; for (let i = 0; i < 5; i++) fxp('spark', s.x, s.y - 6, { vx: rnd(-50, 50), vy: rnd(-80, -30), g: 80, life: 1, c: '#FFF2A0' }); summonRumi(); return; }
-        for (const c of CORALS) if (Math.abs(x - c.x) < CORAL_R[c.k] * c.s && y > c.y - 96 * c.s && y < c.y + 6){               // a coral lets go a puff of spawn
-          TAPS.coral++;
-          for (let i = 0; i < 12; i++) fxp('egg', c.x + rnd(-1, 1) * CORAL_R[c.k] * c.s * 0.7, c.y - rnd(20, 70) * c.s, { vx: rnd(-10, 10), vy: rnd(-46, -18), life: rnd(2, 3.4), c: pick(['#FFD0E2', '#FFF2B8', '#D8F6EC']), s: rnd(0.6, 1.1) });
-          return;
-        }
+        if (cur.tap(x, y)) return;
         if (Math.abs(x - SUN.x) < DW * 0.17 && y < 76){ TAPS.hour++; nextHour(t); return; }
-        if (y < SAND - 10){ TAPS.water++; bubbles(x, y, 7, 14); }
+        if (hitFar(x, y)){ TAPS.far++; cur.bubbles(x, y, 5, 12); travel(); return; }
+        if (y < SAND - 10){ TAPS.water++; cur.bubbles(x, y, 7, 14); }
       }
 
       // ── hooks for the harness and the tests
@@ -1894,9 +2788,18 @@
                            live: !!(a.act && a.act.live), cs: a.cs || null, spots: a.spots ? a.spots.filter(p => p.k > 0.02).length : 0, hiding: !!a.hiding, cx: OX + a.x * S, cy: OY + a.y * S });
       const RUMI_FLY = { mode: 'fly', direction: 'ltr', height: '30vh', bottom: '40%', duration: 3250, zIndex: 7 };
       function summonRumi(){ if (stopped) return; needRumi(() => { if (stopped || !window.ChibiWalker || rumiLayer.querySelector('.chibi-walker')) return; window.ChibiWalker.walk(rumiLayer, RUMI_FLY); }); }
+      WORLDS.a = makeWorld('a'); WORLDS.b = makeWorld('b'); cur = WORLDS.a;
+      // the top-most painted point of each of n columns (design units; null where a column is empty)
+      function crestOf(draw, n){
+        const k = 0.25, w = Math.ceil(DW * k), h = Math.ceil(DH * k), cv = mkCanvas(w, h), c = cv.getContext('2d', { willReadFrequently: true });
+        c.scale(k, k); draw(c);
+        const d = c.getImageData(0, 0, w, h).data, out = [];
+        for (let i = 0; i < n; i++){ const x = Math.min(w - 1, Math.floor((i + 0.5) / n * w)); let y = 0; while (y < h && d[(y * w + x) * 4 + 3] < 128) y++; out.push(y < h ? y / k : null); }
+        return out;
+      }
       const hook = {
         ready: () => rigsReady,
-        baked: () => BAKE_Q.length === 0 && Object.keys(BOOKS).length > 0,
+        baked: () => !trip && !idle && cur.queued() === 0 && cur.bookStats().any,
         tod: () => tod,
         setTod(v){ tod = ((v % 1) + 1) % 1; todTween = null; lookKey = -1; },
         setSpeed(v){ todSpeed = v; },
@@ -1904,37 +2807,41 @@
         quality(q){ if (q === undefined) return Q; if (q === null) qPin = null; else { qPin = Q = clamp(q | 0, 0, 2); perf.halfRate = false; } return Q; },
         auto(v){ autoCast = !!v; },
         taps: () => Object.assign({}, TAPS),
-        actors: () => ACTORS.map(info),
-        fish: () => ACTORS.filter(a => a.type === 'fish').map(info),
-        counts: () => { const c = {}; for (const a of ACTORS) c[a.kind] = (c[a.kind] || 0) + 1; return c; },
-        act(who, type){ const a = typeof who === 'number' ? ACTORS[who] : ACTORS.find(m => m.kind === who && !m.act && !m.cs) || ACTORS.find(m => m.kind === who); if (!a) return false; a.act = null; a.fy = 1; a.rot = 0; return startTrick(a, lastT, type); },
-        visit(kind, o){ const v = spawnVisitor(kind, lastT, o); return v ? v.length : 0; },
-        giant(kind, o){ return !!spawnGiant(lastT, kind, o); },
-        giantNow: () => giant ? { kind: giant.kind, x: giant.x, y: giant.y } : null,
-        station: () => { const f = station.client; return { x: STATION.x, y: STATION.y, cleaner: wrasse ? { x: wrasse.x, y: wrasse.y, nibbling: station.nibbling } : null, client: f ? { kind: f.kind, cs: f.cs } : null,
-          dirty: ACTORS.filter(a => a.spots && a.spots.some(p => p.k > 0.02)).map(a => a.kind), served: station.served, taps: station.taps, sign: { lit: station.sign.lit, x: SIGN.x, y: SIGN.y, w: SIGN.w, h: SIGN.h } }; },
-        soil(kind){ return soil(ACTORS.find(a => a.type === 'fish' && a.kind === kind && !a.spots), false); },
         orbit: () => Object.assign({}, ORBIT),
-        poop(){ const f = ACTORS.find(a => a.type === 'fish' && !a.act && !a.cs); if (f) poop(f, lastT); return !!f; },
-        poops: () => poops,
-        clams: () => CLAMS.map(c => ({ open: c.open, want: c.want })), chest: () => ({ open: chest.open, want: chest.want, taps: chest.taps }),
-        bubbles: () => BUB.length, particles: () => FXP.length,
-        stationXY: () => XY(STATION.x, STATION.y - 6), signXY: () => XY(SIGN.x + SIGN.w / 2, SIGN.y + SIGN.h / 2),
-        anemXY: i => { const an = ANEMS[i || 0]; return XY(an.x, an.y - 20 * an.s); },
-        clamXY: i => { const c = CLAMS[i || 0]; return XY(c.x, c.y - 16 * c.s); },
-        chestXY: () => XY(CHEST.x, CHEST.y - 30 * CHEST.s),
-        starXY: i => { const s = STARS[i || 0]; return XY(s.x, s.y); },
-        coralXY: i => { const c = CORALS[i || 0]; return XY(c.x, c.y - 30 * c.s); },
         sunXY: () => XY(SUN.x, 30), waterXY: () => XY(DW * 0.5, 150),
-        hitAt(cx, cy){ const a = hitActor((cx - OX) / S, (cy - OY) / S); return a ? a.kind : null; },
-        layout: () => ({ DW, narrow, CS, S, OX, OY, LD, left: Object.assign({}, LEFT), right: Object.assign({}, RIGHT), sun: SUN.x, station: Object.assign({}, STATION), chest: Object.assign({}, CHEST),
-                         anemones: ANEMS.length, plants: PLANTS.length, corals: CORALS.length, clams: CLAMS.length, stars: STARS.length }),
-        perf: () => { let px = 0, nb = 0; for (const k in BOOKS){ const b = BOOKS[k]; if (b.ready){ nb++; px += b.cv.width * b.cv.height; } }
-          return { dpr: DPR, DW, S, Q, pinned: qPin !== null, halfRate: perf.halfRate, gapEma: perf.gapEma, costEma: perf.costEma, frames: perf.frames, drawn: perf.drawn, bakes: perf.bakes,
-                   blits: perf.blits, live: perf.live, screens: perf.screens, cast: perf.cast, fx: perf.fx, books: nb, bookMP: px / 1e6, queue: BAKE_Q.length }; },
+        // ── the two worlds
+        world: () => cur.id,                                   // 'a' or 'b': the world we are in (on a journey: the one we left, until we arrive)
+        travel(o){ return travel(o); },                        // go to the other world ({ instant: true } = be there at once); false on a journey
+        travelling: () => !!trip,
+        trip: () => trip ? { from: trip.from.id, to: trip.to.id, p: clamp01((lastT - trip.t0) / trip.dur), mid: trip.mid, sec: trip.dur } : null,
+        trips: () => trips,
+        tripHold(p){ if (p === null || p === undefined){ if (trip && hold !== null) trip.t0 = lastT - hold * trip.dur; hold = null; } else hold = clamp01(p); return hold; },      // freeze a journey at p of its way (null: let it go on)
+        far: () => ({ world: other(cur).id, f: FAR.f, px: FAR.px, py: FAR.py, ay: FAR.ay, cells: farHit ? farHit.n : 0, share: farHit ? farHit.n / (farHit.w * farHit.h) : 0, crest: farHit ? farHit.crest.length : 0 }),
+        hitFar(cx, cy){ return hitFar((cx - OX) / S, (cy - OY) / S); },
+        // what a tap at a client point would reach: a thing of this world ('cast', 'station', 'coral', …), 'ui', 'hour', 'far', 'water' or null
+        whatAt(cx, cy){
+          const el = doc.elementFromPoint(cx, cy); if (el && el.closest && el.closest(UI_SEL)) return 'ui';
+          const x = (cx - OX) / S, y = (cy - OY) / S, w = cur.whatAt(x, y);
+          return w || (Math.abs(x - SUN.x) < DW * 0.17 && y < 76 ? 'hour' : hitFar(x, y) ? 'far' : y < SAND - 10 ? 'water' : null);
+        },
+        // a point of the far reef that a tap can reach now (client px), its roomiest first; null if there is none
+        farXY(){
+          for (const p of farSpots()){ const c = XY(p[1], p[2]); if (c.x > 6 && c.y > 6 && c.x < W - 6 && c.y < H - 6 && hook.whatAt(c.x, c.y) === 'far') return c; }
+          return null;
+        },
+        crest(id, n){ const w = WORLDS[id || cur.id]; return w.reefL ? crestOf(c => w.drawShape(c), n || 64) : []; },            // a world's own reef and plants, in colour, where they stand
+        farCrest(n){ return crestOf(c => drawSil(c, other(cur), FAR.f, 1), n || 64); },                                          // the far reef, as it is shown
+        layout: () => Object.assign({ DW, narrow, CS, S, OX, OY, LD, left: Object.assign({}, LEFT), right: Object.assign({}, RIGHT), sun: SUN.x, world: cur.id }, cur.api.anchors()),
+        perf: () => { const a = cur.bookStats(), b = other(cur).bookStats();
+          return { dpr: DPR, DW, S, Q, pinned: qPin !== null, halfRate: perf.halfRate, gapEma: perf.gapEma, costEma: perf.costEma, frames: perf.frames, drawn: perf.drawn, bakes: perf.bakes, bakeMs: perf.bakeMs,
+                   blits: perf.blits, live: perf.live, screens: perf.screens, cast: perf.cast, fx: perf.fx, books: a.nb, queue: a.queue, bookMP: (a.px + b.px) / 1e6, parkedBooks: b.nb, idle, idleMax: perf.idleMax, trips,
+                   tripFrames: perf.tripN, tripMs: perf.tripN ? perf.tripSum / perf.tripN : 0, tripMax: perf.tripMax,
+                   stepMs: Object.assign({}, stepMs) }; },
         rumi(){ summonRumi(); return !!window.ChibiWalker; },
         rumiLayer: () => rumiLayer,
       };
+      // everything that belongs to ONE world (its cast, station, floor things, their tap points…) answers for the world we are in
+      for (const k in WORLDS.a.api) if (!(k in hook)) hook[k] = function(){ return cur.api[k].apply(null, arguments); };
       window.BACKGROUNDS.reef4._test = hook;
       window._reef4 = hook;
 
@@ -1952,10 +2859,10 @@
       addEventListener('resize', resize);
       doc.addEventListener('click', onClick);
       rafId = requestAnimationFrame(frame);
-      loadRigs(() => { if (stopped) return; rigsReady = !!window.SavKit; recast(); });
+      loadRigs(() => { if (stopped) return; rigsReady = !!window.SavKit; cur.recast(); other(cur).cast = false; idle = true; });
 
       return function cleanup(){
-        stopped = true;
+        stopped = true; trip = null;
         cancelAnimationFrame(rafId);
         removeEventListener('resize', resize);
         doc.removeEventListener('click', onClick);

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-UNI = Path(r"c:\Code\subtraction_game\backgrounds\unicorns4.html").as_uri()
+UNI = (Path(__file__).resolve().parent.parent / "backgrounds" / "unicorns4.html").as_uri()
 HZ = 560             # the meadow's horizon in design units
 
 

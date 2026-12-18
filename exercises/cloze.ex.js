@@ -201,9 +201,9 @@ window.EXERCISES.types.cloze=(()=>{
 
   return{
     t:TCZ,
-    modes:['clz','sup','mulc'],   // 'clz' = internal tester handle
+    modes:['clz','sup','mulc','mulc2'],   // 'clz' = internal tester handle
     aidsReveal:'always',
-    make(mode){return mode==='clz'?makePool('clz'):(mode==='sup'||mode==='mulc')?makePool(mode):[];},
+    make(mode){return mode==='clz'?makePool('clz'):(mode==='sup'||mode==='mulc'||mode==='mulc2')?makePool(mode):[];},
     _resetRotation(){_q=null;_last=-1;},   // test hook
     mount,
   };

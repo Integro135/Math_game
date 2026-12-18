@@ -53,7 +53,19 @@ window.EXERCISES.types.word_match=(()=>{
   }
   function makePool(mode){
     if(mode==='wm')return [1,2,3,4].map(()=>({t:TWM,pairs:_next3(),a:3}));
+    // אַלּוּפָה 2 (mulc2): the words are shown WITHOUT nikud (`plain`) — real reading
+    if(mode==='mulc2')return [{t:TWM,pairs:_next3(),a:3,plain:true}];
     return [{t:TWM,pairs:_next3(),a:3}];
+  }
+  /* the UN-VOWELLED form of a bank word (אַלּוּפָה 2): strip the nikud marks
+     (U+0591–U+05C7; the geresh of גִּ׳ירָפָה is kept), then use the full spelling
+     (כתיב מלא) for the few words that are written with an extra ו / י when no
+     vowel points are printed — אֹזֶן → אוזן, כִּסֵּא → כיסא, צִפּוֹר → ציפור. */
+  const PLAIN_FULL={'אזן':'אוזן','חלצה':'חולצה','כסא':'כיסא','עפרון':'עיפרון','מטריה':'מטרייה',
+                    'צפור':'ציפור','פטריה':'פטרייה','קפוד':'קיפוד','משקפים':'משקפיים'};
+  function plainWord(w){
+    const s=String(w).replace(/[֑-ׇ]/g,'');
+    return PLAIN_FULL[s]||s;
   }
 
   const CSS=`
@@ -97,6 +109,8 @@ window.EXERCISES.types.word_match=(()=>{
     const {root,api}=ctx;
     const p=ctx.p||{};
     const pairs=p.pairs||BANK.slice(0,3).map(x=>({e:x.e,w:x.w}));
+    // the word as SHOWN: vowelled, or (אַלּוּפָה 2 — p.plain) without nikud
+    const W=i=>p.plain?plainWord(pairs[i].w):pairs[i].w;
     const uid=Math.random().toString(36).slice(2,7);
     let done=false,matched=0,selWord=null;
     const timers=[];const later=(fn,ms)=>{timers.push(setTimeout(fn,ms));};
@@ -105,13 +119,13 @@ window.EXERCISES.types.word_match=(()=>{
     // pictures keep the pair order; the WORD pills are shuffled
     const wordOrder=sh(pairs.map((_,i)=>i));
     root.innerHTML=
-      '<div class="wm-root" id="wm-'+uid+'">'+
+      '<div class="wm-root'+(p.plain?' wm-plain':'')+'" id="wm-'+uid+'">'+
         '<div class="wm-title">גִּרְרִי כָּל מִלָּה אֶל הַתְּמוּנָה שֶׁלָּהּ 🖼️</div>'+
         '<div class="wm-pics">'+pairs.map((pr,i)=>
           '<div class="wm-pic" data-i="'+i+'"><span class="wm-emoji">'+pr.e+'</span><span class="wm-slot"></span></div>').join('')+
         '</div>'+
         '<div class="wm-words">'+wordOrder.map(i=>
-          '<div class="wm-word" data-i="'+i+'">'+pairs[i].w+'</div>').join('')+
+          '<div class="wm-word" data-i="'+i+'">'+W(i)+'</div>').join('')+
         '</div>'+
       '</div>';
 
@@ -128,7 +142,7 @@ window.EXERCISES.types.word_match=(()=>{
       if(wi===pi){                                        // correct — lock it in
         wordEl.classList.remove('wm-sel');wordEl.classList.add('wm-used');
         picEl.classList.add('wm-done');
-        picEl.querySelector('.wm-slot').innerHTML='<span class="wm-placed">'+pairs[pi].w+'</span>';
+        picEl.querySelector('.wm-slot').innerHTML='<span class="wm-placed">'+W(pi)+'</span>';
         selWord=null;matched++;
         if(matched===pairs.length){
           done=true;
@@ -254,10 +268,11 @@ window.EXERCISES.types.word_match=(()=>{
 
   return{
     t:TWM,
-    modes:['wm','sup','mulc'],   // 'wm' = internal tester handle
+    modes:['wm','sup','mulc','mulc2'],   // 'wm' = internal tester handle; mulc2 (אַלּוּפָה 2) = the words WITHOUT nikud
     aidsReveal:'always',
-    make(mode){return mode==='wm'?makePool('wm'):(mode==='sup'||mode==='mulc')?makePool(mode):[];},
+    make(mode){return mode==='wm'?makePool('wm'):(mode==='sup'||mode==='mulc'||mode==='mulc2')?makePool(mode):[];},
     _resetRotation(){_q=null;},   // test hook
+    _plainWord:plainWord,         // test hook (the un-vowelled spelling)
     _bank:BANK,                   // test hook (bank-size / validity sweeps)
     mount,
   };

@@ -33,8 +33,11 @@ window.EXERCISES.types.pack=(()=>{
   // b per box 2..5, 2..5 boxes, at most 20 items
   const SPECS=[];
   for(let b=2;b<=5;b++)for(let m=2;m<=5;m++)if(b*m<=20)SPECS.push({b,m});
-  function makePool(cnt){
-    const its=sh(ITEMS.map((_,i)=>i)), sp=sh(SPECS.slice());
+  // אַלּוּפָה 2 (mulc2, `hard`): 3..6 per box, 3..6 boxes, 18..24 items (18÷3, 20÷4, 24÷6 …)
+  const SPECS_HARD=[];
+  for(let b=3;b<=6;b++)for(let m=3;m<=6;m++)if(b*m>=18&&b*m<=24)SPECS_HARD.push({b,m});
+  function makePool(cnt,hard){
+    const its=sh(ITEMS.map((_,i)=>i)), sp=sh((hard?SPECS_HARD:SPECS).slice());
     const out=[];
     for(let i=0;i<cnt;i++){const s=sp[i%sp.length];out.push({t:TPK,n:s.b*s.m,b:s.b,a:s.m,it:its[i%its.length]});}
     return out;
@@ -174,9 +177,9 @@ window.EXERCISES.types.pack=(()=>{
 
   return{
     t:TPK,
-    modes:['pack','mx','mulc'],
+    modes:['pack','mx','mulc','mulc2'],
     aidsReveal:'always',            // no host aid — the packing opens on a mistake (try-first)
-    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='pack'?makePool(6):[];},
+    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='mulc2'?makePool(2,true):mode==='pack'?makePool(6):[];},
     mount,
     ITEMS,
   };

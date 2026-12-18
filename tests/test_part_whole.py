@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from helpers import *
 
-ROOT = Path(r"c:\Code\subtraction_game")
+ROOT = Path(__file__).resolve().parent.parent
 DEV_URL = (ROOT / "part_whole_dev.html").as_uri()
 
 

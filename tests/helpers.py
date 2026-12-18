@@ -9,8 +9,25 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-GAME_URL   = Path(r"c:\Code\subtraction_game\index.html").as_uri()
-CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# the repo root is wherever this checkout lives (no machine-specific path)
+ROOT       = Path(__file__).resolve().parent.parent
+GAME_URL   = (ROOT / "index.html").as_uri()
+
+
+def _find_chrome():
+    """The first Chrome that exists: $CHROME_EXE, then the usual install
+    locations. None → Playwright launches its own bundled Chromium."""
+    cands = [os.environ.get("CHROME_EXE", ""),
+             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+             r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+             os.path.join(os.environ.get("LOCALAPPDATA", ""), r"Google\Chrome\Application\chrome.exe")]
+    for c in cands:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+CHROME_EXE = _find_chrome()
 TIMEOUT    = 25_000  # ms
 
 

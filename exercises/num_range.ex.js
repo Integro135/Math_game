@@ -54,16 +54,21 @@ window.EXERCISES.types.num_range=(()=>{
   const LV={
     mx:  {ranges:tens([10,15,20,25,30,35,40,45,50,55,60,65,70,75,80]),n:5,max:99,far:6},
     mulc:{ranges:tens([15,25,35,45,55,65,75]),n:6,max:99,far:6,both:true,rev:true},
+    // אַלּוּפָה 2: the bounds are NOT round (no …0 / …5) and the range is WIDER (13–15), so it
+    // always runs across a ten — 37–51, 58–72; 7 numbers, 3 or 4 of them inside, with the
+    // near miss on each side and the reversed-digits trap
+    mulc2:{ranges:[[17,31],[23,36],[28,42],[34,47],[39,53],[46,61],[52,66],[58,72],[63,77],[67,81],[74,87],[78,92]],
+           n:7,max:99,far:6,both:true,rev:true,more:true},
     br:  {ranges:across(10),n:5,max:20,far:4,ten:10},              // 4–12 … 8–16: 15 ranges
     b20: {ranges:across(20),n:5,max:30,far:4,ten:20,rev:true},     // 14–22 … 18–26: 15 ranges
   };
-  const _queue={mx:[],mulc:[],br:[],b20:[]};
+  const _queue={mx:[],mulc:[],mulc2:[],br:[],b20:[]};
   function nextRange(level){const q=_queue[level];if(!q.length)q.push(...sh(LV[level].ranges.slice()));return q.pop();}
 
   function makeCard(level){
     const c=LV[level], [lo,hi]=nextRange(level), N=c.n;
     const inside=v=>v>lo&&v<hi;
-    const k=Math.random()<0.55?2:3;
+    const k=(Math.random()<0.55?2:3)+(c.more?1:0);   // how many lie inside: 2 or 3 (`more`: 3 or 4)
     let ins;
     if(c.ten){                                    // a bridge: one inside below its ten, one above (+ one anywhere inside)
       ins=[sh(span(lo+1,c.ten-1))[0],sh(span(c.ten+1,hi-1))[0]];
@@ -224,10 +229,10 @@ window.EXERCISES.types.num_range=(()=>{
 
   return{
     t:TRG,
-    modes:['rng','mx','mulc','br','b20'],
+    modes:['rng','mx','mulc','mulc2','br','b20'],
     aidsReveal:'always',            // no host aid — the card opens its own number line after a mistake
     make(mode){
-      if(mode==='mx'||mode==='mulc'||mode==='br'||mode==='b20')return[makeCard(mode)];
+      if(mode==='mx'||mode==='mulc'||mode==='mulc2'||mode==='br'||mode==='b20')return[makeCard(mode)];
       if(mode==='rng')return sh(['mx','mulc','br','b20'].flatMap(lv=>[makeCard(lv),makeCard(lv)]));   // tester: two of every level
       return[];
     },

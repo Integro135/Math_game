@@ -28,6 +28,19 @@ window.EXERCISES.types.mult_unknown=(()=>{
     for(let a=2;a<=4;a++)for(let b=2;b<=4;b++)pairs.push({t:TMU,a,b});
     return sh(pairs).slice(0,n||9);
   }
+  // אַלּוּפָה 2 (mulc2): one step up — the hidden factor is 5..9 (or the shown one
+  // is 5 / 10), the product a two-digit number up to 50: 2×□=14, 3×□=21, 5×□=30,
+  // 10×□=40. `k:10` asks core.js for a LONGER skip-counting line (0..a·10, ten
+  // jumps) so the product is always on it and never sits at its end.
+  function makePoolHard(n){
+    const pairs=[];
+    for(let b=5;b<=9;b++)pairs.push({t:TMU,a:2,b,k:10});    // 10..18
+    for(let b=5;b<=7;b++)pairs.push({t:TMU,a:3,b,k:10});    // 15..21
+    for(let b=5;b<=6;b++)pairs.push({t:TMU,a:4,b,k:10});    // 20, 24
+    for(let b=3;b<=6;b++)pairs.push({t:TMU,a:5,b,k:10});    // 15..30
+    for(let b=2;b<=5;b++)pairs.push({t:TMU,a:10,b,k:10});   // 20..50
+    return sh(pairs).slice(0,n||9);
+  }
 
   const CSS=`
   .mu-root{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
@@ -104,11 +117,11 @@ window.EXERCISES.types.mult_unknown=(()=>{
 
   return{
     t:TMU,
-    modes:['mulu','mulc'],
+    modes:['mulu','mulc','mulc2'],
     // NO try-first lock: the skip-counting number line IS the aid and it is
     // shown from the very start (core.js TMU branch), per the user's request.
     aidsReveal:'always',
-    make(mode){ return mode==='mulc'?makePool(3):mode==='mulu'?makePool(9):[]; },
+    make(mode){ return mode==='mulc'?makePool(3):mode==='mulc2'?makePoolHard(3):mode==='mulu'?makePool(9):[]; },
     mount,
   };
 })();

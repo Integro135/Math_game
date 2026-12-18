@@ -28,19 +28,22 @@ window.EXERCISES.types.perimeter=(()=>{
   const SPARK=['#7DC4FF','#C77DFF','#FFD27D','#FFFFFF','#8CE99A'];
   const ri=(lo,hi)=>lo+(Math.random()*(hi-lo+1)|0);
 
-  // one problem of a given kind; side lengths are 1..4 ("קטן מ5")
-  function makeOne(kind){
-    if(kind==='square'){const s=ri(1,4);return{t:TPP,shape:'square',sides:[s,s,s,s],a:4*s};}
-    if(kind==='rect'){let w,h;do{w=ri(1,4);h=ri(1,4);}while(w===h);
+  // one problem of a given kind; side lengths are 1..4 ("קטן מ5") — or lo..hi when
+  // given: אַלּוּפָה 2 (mulc2) uses 4..9, so the perimeter is a two-digit sum (the
+  // square 16..28 — never above 7 a side —, the rectangle 18..34, the triangle 13..27)
+  function makeOne(kind,lo,hi){
+    lo=lo||1;hi=hi||4;
+    if(kind==='square'){const s=ri(lo,Math.min(hi,7));return{t:TPP,shape:'square',sides:[s,s,s,s],a:4*s};}
+    if(kind==='rect'){let w,h;do{w=ri(lo,hi);h=ri(lo,hi);}while(w===h);
       return{t:TPP,shape:'rect',w,h,sides:[w,h,w,h],a:2*(w+h)};}
     // triangle — three sides obeying the triangle inequality (plausible shape)
-    let a,b,c;do{a=ri(1,4);b=ri(1,4);c=ri(1,4);}while(!(a+b>c&&a+c>b&&b+c>a));
+    let a,b,c;do{a=ri(lo,hi);b=ri(lo,hi);c=ri(lo,hi);}while(!(a+b>c&&a+c>b&&b+c>a));
     return{t:TPP,shape:'tri',sides:[a,b,c],a:a+b+c};
   }
   // a varied pool — cycle square → rect → triangle so all three recur
-  function makePool(n){
+  function makePool(n,lo,hi){
     n=n||6;const kinds=['square','rect','tri'],out=[];
-    for(let i=0;i<n;i++)out.push(makeOne(kinds[i%3]));
+    for(let i=0;i<n;i++)out.push(makeOne(kinds[i%3],lo,hi));
     for(let i=out.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
@@ -210,7 +213,10 @@ window.EXERCISES.types.perimeter=(()=>{
     function revealNL(){
       if(nlShown)return;nlShown=true;
       if(api.showNL)api.showNL();                                   // un-hide #nl-panel
-      try{if(typeof NL!=='undefined'){NL.configure(20,1);NL.init(0);}}catch(e){}  // 0..20, rider at 0
+      // 0..20, rider at 0 — a bigger perimeter (אַלּוּפָה 2) gets a line up to the next
+      // round ten PAST it, so the answer is on the line but never at its end
+      const nlMax=peri<20?20:(Math.floor(peri/10)+1)*10;
+      try{if(typeof NL!=='undefined'){NL.configure(nlMax,1);NL.init(0);}}catch(e){}
     }
     function check(){
       if(done)return;
@@ -245,9 +251,10 @@ window.EXERCISES.types.perimeter=(()=>{
 
   return{
     t:TPP,
-    modes:['perim','mulc'],
+    modes:['perim','mulc','mulc2'],
     aidsReveal:'always',           // no number-line aid — the labelled shape IS the manipulative
-    make(mode){return (mode==='perim'||mode==='mulc')?makePool(mode==='perim'?9:5):[];},
+    make(mode){return mode==='mulc2'?makePool(5,4,9)   // אַלּוּפָה 2: sides 4..9 → a two-digit perimeter
+      :(mode==='perim'||mode==='mulc')?makePool(mode==='perim'?9:5):[];},
     mount,
   };
 })();

@@ -4,7 +4,7 @@ the dust, the feeding frenzy). Between it and the moving layer lies THE DEEP SKY
 a still painting on a canvas of its own (the Milky Way, nebulae, far galaxies,
 thousands of stars) that costs nothing per frame and keeps clear of the hole. The
 moving layer — worlds painted per pixel from noise with a real night side, the Sun,
-galaxies, comets, the starship and the astronaut — is drawn from baked sprites, and a
+galaxies, comets, the starship, the astronaut and the astronaut cat — is drawn from baked sprites, and a
 test holds the frame's canvas-call count down. The scene tests run on the
 standalone space4.html harness (window._space4 hooks); the last class opens the
 real game."""
@@ -13,7 +13,7 @@ import re
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-SPACE = Path(r"c:\Code\subtraction_game\backgrounds\space4.html").as_uri()
+SPACE = (Path(__file__).resolve().parent.parent / "backgrounds" / "space4.html").as_uri()
 NIQQUD = re.compile(r"[\u0591-\u05C7]")
 
 # counts every 2-D canvas call per animation frame (installed before the scene loads)
@@ -34,12 +34,42 @@ def _open(page, counter=False):
         page.add_init_script(COUNTER)
     page.goto(SPACE)
     page.wait_for_function("!!window._space4 && _space4.perf().frames > 10", timeout=60_000)
-    page.evaluate("document.getElementById('toggle').style.display = 'none'")
+    page.evaluate("for (const id of ['toggle', 'cat']) document.getElementById(id).style.display = 'none'")
     return errs
 
 
 def _plain(s):
     return NIQQUD.sub("", s)
+
+
+# Follow one visit of the astronaut cat frame by frame, from the moment it is called until it is away again:
+# the states it goes through, the faces it shows, what becomes of its toy, how near the hole it comes,
+# and whether it ever strays from its patch of sky.
+CAT_VISIT = """async (o) => {
+  const S = _space4, W = innerWidth, H = innerHeight, t0 = performance.now();
+  const r = {act: S.catVisit(o.act), states: [], eyes: {}, toys: [], minHole: 99, strayed: 0, offFrame: 0, hearts: 0, puffs: 0,
+             minY: 1e9, maxY: -1e9, first: null, zone: null, k: S.cat().k, W, H};
+  await new Promise(done => { const tick = () => {
+    const c = S.cat();
+    if (r.states[r.states.length - 1] !== c.state) r.states.push(c.state);
+    if (c.on){
+      if (!r.first) r.first = {x: c.x, y: c.y};
+      r.zone = c.zone; r.minHole = Math.min(r.minHole, c.hole); r.hearts = Math.max(r.hearts, c.hearts); r.puffs = Math.max(r.puffs, c.puffs); r.eyes[c.eyes] = 1;
+      if (c.state === 'act'){
+        const m = 15 * c.k + 1, t = c.toy;
+        const key = !t ? 'none' : t.kind === 'fish' ? 'fish' + t.left : t.kind === 'yarn' ? (t.held ? 'yarn-held' : 'yarn-free') : (t.on ? 'laser-on' : 'laser-off');
+        if (r.toys[r.toys.length - 1] !== key) r.toys.push(key);
+        if (c.x < c.zone.x0 - m || c.x > c.zone.x1 + m) r.strayed++;
+        if (t && t.kind !== 'fish' && (t.x < c.zone.x0 - m || t.x > c.zone.x1 + m)) r.strayed++;
+        if (c.x < 20 || c.x > W - 20 || c.y < 20 || c.y > H - 10) r.offFrame++;
+        r.minY = Math.min(r.minY, c.y); r.maxY = Math.max(r.maxY, c.y);
+      }
+    }
+    if ((c.state === 'away' && r.states.length > 1) || performance.now() - t0 > o.limit) done(); else requestAnimationFrame(tick);
+  }; tick(); });
+  r.end = S.cat(); r.eyes = Object.keys(r.eyes); r.kinds = S.targets().map(q => q.kind);
+  return r;
+}"""
 
 
 def _ship_ready(page):
@@ -325,6 +355,126 @@ class TestSky:
         assert page.evaluate("_space4.fact") == "", "a tap on empty sky closes the fact bubble"
 
 
+class TestAstronautCat:
+    """2026-12-18 (the user: "in the space background add an astronaut cat that comes by now and then"):
+    a ginger tabby in a space suit — its face behind a glass bubble, a ringed tail, a jet pack — is one
+    more visitor, like the starship and the astronaut. It is away most of the time; it jets in from off
+    the screen to a patch of bare sky beside the game (under it on a phone), does one of four things
+    there, waves and jets off again. A tap: a happy spin, hearts and a "meow"."""
+
+    def test_the_cat_is_away_at_first_and_comes_by_itself(self, page):
+        errs = _open(page)
+        c = page.evaluate("_space4.cat()")
+        assert c["state"] == "away" and not c["on"] and c["act"] is None and c["toy"] is None, c
+        assert c["sprites"], "its parts are baked with the scene, before it ever comes"
+        assert 10 < c["nextIn"] <= 32, f"the first visit comes 20–32 s after the scene's first frame: {c}"
+        assert c["acts"] == ["wave", "yarn", "fish", "laser"]
+        assert "cat" not in {q["kind"] for q in page.evaluate("_space4.targets()")}, "while it is away a tap can't reach it"
+        # the scheduler brings it (hurried along here: the hook only moves the time of the next visit)
+        page.wait_for_function("_space4.ship().state === 'away'", timeout=70_000)
+        assert page.evaluate("_space4.catSoon(0.3)")
+        page.wait_for_function("_space4.cat().state === 'in'", timeout=5_000)
+        c = page.evaluate("_space4.cat()")
+        assert c["visits"] == 1 and c["act"] in c["acts"] and c["zone"], c
+        assert not page.evaluate("_space4.catSoon(0)") and page.evaluate("_space4.catVisit()") is False, "it is here already"
+        page.wait_for_function("_space4.cat().state === 'act'", timeout=8_000)
+        c = page.evaluate("_space4.cat()")
+        assert c["zone"]["x0"] - 16 <= c["x"] <= c["zone"]["x1"] + 16 and c["zone"]["y0"] - 30 <= c["y"] <= c["zone"]["y1"] + 30, c
+        assert "cat" in {q["kind"] for q in page.evaluate("_space4.targets()")}
+        assert errs == []
+
+    def test_the_cat_waits_for_the_starship_to_go(self, page):
+        """Two visitors at once would crowd the sky: while the starship is on its tour the cat's visit is put off."""
+        errs = _open(page)
+        _ship_ready(page)
+        assert page.evaluate("_space4.shipVisit(false)") >= 1
+        assert page.evaluate("_space4.catSoon(0)")
+        page.wait_for_timeout(1500)
+        c, ship = page.evaluate("_space4.cat()"), page.evaluate("_space4.ship().state")
+        assert ship != "away" and c["state"] == "away" and 0 < c["nextIn"] <= 2.1, (ship, c)
+        assert errs == []
+
+    @pytest.mark.parametrize("act", ["wave", "yarn", "fish", "laser"])
+    def test_a_visit_from_beginning_to_end(self, page, act):
+        """It jets in from off the screen (puffs behind it), does its act — waves and somersaults · lets a ball of
+        wool go, chases it, bats it and hugs it · paddles to three fish snacks and pockets them · stalks and pounces on
+        a laser dot until the dot goes out — and jets off, and is then away for a good while. All of it beside the
+        game's column, inside the frame and well away from the black hole."""
+        errs = _open(page)
+        r = page.evaluate(CAT_VISIT, {"act": act, "limit": 45_000})
+        assert r["act"] == act and r["states"] == ["in", "act", "out", "away"], r
+        f, z = r["first"], r["zone"]
+        assert f["x"] < 0 or f["x"] > r["W"] or f["y"] < 0, f"it comes in from off the screen: {f}"
+        assert r["puffs"] > 0, "its jet pack leaves puffs behind"
+        assert z["x1"] <= r["W"] / 2 - 350 or z["x0"] >= r["W"] / 2 + 350, f"it plays beside the game's column, not behind it: {z}"
+        assert r["strayed"] == 0 and r["offFrame"] == 0, r
+        assert r["minHole"] > 3.8, f"it keeps well clear of the hole: {r['minHole']:.2f} hole radii"
+        toys = [t for t in r["toys"] if t != "none"]
+        if act == "wave":
+            assert r["toys"] == ["none"] and "happy" in r["eyes"], r
+        elif act == "yarn":
+            assert toys == ["yarn-held", "yarn-free", "yarn-held"] and r["hearts"] >= 2 and "happy" in r["eyes"], r
+        elif act == "fish":
+            assert toys == ["fish3", "fish2", "fish1", "fish0"] and r["hearts"] >= 1 and "happy" in r["eyes"], r
+        else:
+            assert toys == ["laser-on", "laser-off"] and {"wide", "blink"} <= set(r["eyes"]), r
+        e = r["end"]
+        assert e["state"] == "away" and e["visits"] == 1 and e["x"] < -900 and e["toy"] is None and e["hearts"] == 0, e
+        assert 49 <= e["nextIn"] <= 85, f"then it is away a good while before it comes again: {e}"
+        assert "cat" not in r["kinds"]
+        assert errs == []
+
+    def test_the_cat_does_something_else_every_visit(self, page):
+        """The four acts come out of a shuffled bag: all four before any comes again, and never the same twice running."""
+        errs = _open(page)
+        acts = []
+        for _ in range(5):
+            acts.append(page.evaluate("_space4.catVisit()"))
+            assert page.evaluate("_space4.catLeave()")
+            page.wait_for_function("_space4.cat().state === 'away'", timeout=10_000)
+        assert sorted(acts[:4]) == ["fish", "laser", "wave", "yarn"] and acts[4] != acts[3], acts
+        assert page.evaluate("_space4.cat().visits") == 5 and not page.evaluate("_space4.catLeave()")
+        assert errs == []
+
+    def test_a_tap_makes_the_cat_spin_and_meow(self, page):
+        """A tap: it stops what it is doing, spins head over heels with a happy face, hearts float up, a "meow"
+        bubble opens over its helmet — and the fact bubble (Félicette, the first cat in space) opens clear of both.
+        Then it goes back to its game."""
+        errs = _open(page)
+        assert page.evaluate("_space4.catVisit('yarn')") == "yarn"
+        page.wait_for_function("(() => { const c = _space4.cat(); return c.state === 'act' && !!c.toy && !c.toy.held; })()", timeout=10_000)
+        page.wait_for_timeout(700)                                                       # the chase is on
+        _tap_kind(page, "cat")
+        c = page.evaluate("_space4.cat()")
+        assert c["spinning"] and c["meow"] and c["hearts"] >= 3 and c["taps"] == 1, c
+        page.wait_for_function("_space4.cat().eyes === 'happy'", timeout=1_000)
+        fact = _plain(page.evaluate("_space4.fact"))
+        assert "חתול אסטרונאוט" in fact and "פליסט" in fact, fact
+        b = page.evaluate("(() => { const r = document.getElementById('gxy-fact').getBoundingClientRect(); return {top: r.top, bottom: r.bottom}; })()")
+        assert b["bottom"] <= c["y"] - 84 * c["k"] or b["top"] >= c["y"] + 50 * c["k"], f"the fact bubble covers neither the cat nor its meow: {b} {c}"
+        # while the meow shows, the cat and its wool stay where they were tapped
+        held = page.evaluate("""async () => { const S = _space4, a = S.cat(), t0 = performance.now(); let d = 0, n = 0;
+            await new Promise(done => { const tick = () => { const c = S.cat(); if (!c.meow || performance.now() - t0 > 4000) return done();
+                d = Math.max(d, Math.hypot(c.x - a.x, c.y - a.y), Math.hypot(c.toy.x - a.toy.x, c.toy.y - a.toy.y)); n++; requestAnimationFrame(tick); }; tick(); });
+            return {d, n, at: S.cat()}; }""")
+        assert held["n"] > 5 and held["d"] < 1, held
+        page.wait_for_function("!_space4.cat().spinning && !_space4.cat().meow", timeout=5_000)
+        at = held["at"]
+        page.wait_for_function(f"Math.hypot(_space4.cat().x - {at['x']}, _space4.cat().y - {at['y']}) > 4", timeout=5_000)   # …and on it plays
+        assert page.evaluate("_space4.cat().state") == "act"
+        assert errs == []
+
+    def test_on_a_phone_the_cat_plays_below_the_game(self, page):
+        """A phone has no bare sky beside the game: there the cat is smaller and keeps to the band under it."""
+        page.set_viewport_size({"width": 390, "height": 844})
+        errs = _open(page)
+        r = page.evaluate(CAT_VISIT, {"act": "yarn", "limit": 45_000})
+        assert r["states"] == ["in", "act", "out", "away"] and r["k"] == pytest.approx(0.68), r
+        assert r["zone"]["y0"] >= 844 * 0.6 and r["minY"] > 844 * 0.55, f"under the game's card: {r['zone']} {r['minY']}"
+        assert r["strayed"] == 0 and r["offFrame"] == 0 and r["minHole"] > 3.8, r
+        assert errs == []
+
+
 class TestDeepSky:
     def test_the_deep_sky_is_a_still_painting_that_keeps_clear_of_the_hole(self, page):
         errs = _open(page)
@@ -427,6 +577,25 @@ class TestRenderingCost:
         assert per.get("createRadialGradient", 0) + per.get("createLinearGradient", 0) < 1 and per.get("clip", 0) < 1, per
         assert errs == []
 
+    def test_the_cats_visit_stays_cheap(self, page):
+        """The astronaut cat is a dozen baked parts blitted at their joints (its toys, hearts, puffs and "meow"
+        bubble are sprites too; the wool's thread is one stroke): chasing its wool, tapped, hearts flying, the
+        frame stays within the same budget."""
+        errs = _open(page, counter=True)
+        assert page.evaluate("_space4.catVisit('yarn')") == "yarn"
+        page.wait_for_function("(() => { const c = _space4.cat(); return c.state === 'act' && !!c.toy && !c.toy.held; })()", timeout=10_000)
+        _tap_kind(page, "cat")
+        page.evaluate("(() => { const C = window.__cc; C.frames = 0; C.calls = {}; C.total = 0; })()")
+        page.wait_for_function("window.__cc.frames >= 240", timeout=30_000)
+        c = page.evaluate("window.__cc")
+        f = c["frames"]
+        per = {k: v / f for k, v in c["calls"].items()}
+        assert page.evaluate("_space4.cat().state") == "act" and page.evaluate("_space4.cat().taps") == 1
+        assert c["total"] / f < 900, f"{c['total'] / f:.0f} canvas calls a frame: {per}"
+        assert per.get("fill", 0) + per.get("stroke", 0) < 60 and per.get("drawImage", 0) < 140, per
+        assert per.get("createRadialGradient", 0) + per.get("createLinearGradient", 0) < 1 and per.get("clip", 0) < 1, per
+        assert errs == []
+
     def test_the_parade_of_every_world_stays_cheap_too(self, page):
         _open(page, counter=True)
         page.evaluate("_space4.spawnAll(); _space4.startNova(); _space4.flare()")
@@ -500,4 +669,25 @@ class TestInGame:
         page.evaluate("pickTheme('galaxy')")
         page.wait_for_function("!!window._space4 && _space4.perf().frames > 5", timeout=60_000)
         assert page.evaluate("document.querySelectorAll('#stars-layer canvas').length") == 3
+        assert errs == []
+
+    def test_the_astronaut_cat_plays_beside_the_game_and_answers_a_tap(self, page):
+        """In the real game the cat keeps to the bare sky beside the game's column — where a tap reaches it —
+        and it leaves with the scene when the theme changes."""
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.evaluate("pickTheme('galaxy')")
+        page.wait_for_function("!!window._space4 && _space4.perf().frames > 10", timeout=60_000)
+        page.wait_for_function("!BG_LOADING.showing()", timeout=5_000)
+        assert page.evaluate("_space4.cat().state") == "away"
+        assert page.evaluate("_space4.catVisit('wave')") == "wave"
+        page.wait_for_function("_space4.cat().state === 'act'", timeout=10_000)
+        g = page.evaluate("(() => { const r = document.querySelector('.wrap').getBoundingClientRect(); return {l: r.left, r: r.right, c: _space4.cat()}; })()")
+        c = g["c"]
+        assert c["x"] + 30 * c["k"] < g["l"] or c["x"] - 30 * c["k"] > g["r"], f"beside the column, not behind it: {g}"
+        page.mouse.click(c["x"], c["y"])
+        page.wait_for_function("_space4.taps.last === 'cat' && _space4.cat().spinning && _space4.cat().meow", timeout=3_000)
+        assert "חתול אסטרונאוט" in _plain(page.evaluate("_space4.fact"))
+        page.evaluate("pickTheme('girls')")
+        page.wait_for_function("document.body.classList.contains('theme-girls') && !window._space4", timeout=TIMEOUT)
         assert errs == []

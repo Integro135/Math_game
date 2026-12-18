@@ -10,13 +10,15 @@
      truth): the GR-ray-traced black hole sky (WebGL2, carried over unchanged
      from space2) under the redesigned 2-D world of baked sprites. Poke
      window._space4 from the console: perf(), targets(), spawnAll(),
-     startNova(), flare(), simulateMovers(60).
+     startNova(), flare(), simulateMovers(60). The Cat button summons the
+     astronaut cat (each press the next of its four acts: wave, yarn, fish,
+     laser) — or sends it off if it is on screen.
      ─────────────────────────────────────────────────────────────────────── -->
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #04030d; overflow: hidden; width: 100vw; height: 100vh; }
   #stage { position: fixed; inset: 0; }
-  #toggle {
+  #toggle, #cat {
     position: fixed; bottom: 24px; right: 24px; z-index: 10;
     padding: 9px 22px;
     background: rgba(18, 14, 48, 0.45);
@@ -30,7 +32,8 @@
     box-shadow: 0 4px 18px rgba(4, 2, 16, 0.45);
     transition: background .25s, box-shadow .25s, transform .15s;
   }
-  #toggle:hover {
+  #cat { right: 150px; }
+  #toggle:hover, #cat:hover {
     background: rgba(50, 40, 110, 0.6);
     box-shadow: 0 4px 24px rgba(130, 150, 255, 0.25);
     transform: translateY(-1px);
@@ -40,6 +43,7 @@
 <body>
 <div id="stage"></div>
 <button id="toggle">Restart</button>
+<button id="cat">Cat</button>
 <script src="space4.bg.js"></script>
 <script>
 let cleanup = null;
@@ -48,6 +52,11 @@ function start() {
   cleanup = window.BACKGROUNDS.space4.init({ stage: document.getElementById('stage') });
 }
 document.getElementById('toggle').addEventListener('click', start);
+let catAct = 0;
+document.getElementById('cat').addEventListener('click', () => {
+  const s = window._space4; if (!s) return;
+  if (s.cat().on) s.catLeave(); else s.catVisit(s.cat().acts[catAct++ % 4]);
+});
 start();
 </script>
 </body>

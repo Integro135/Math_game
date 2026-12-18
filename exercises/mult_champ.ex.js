@@ -70,6 +70,22 @@ window.EXERCISES.types.mult_champ=(()=>{
     }
     return sh(sh(core).slice(0,Math.max(1,n-4)).concat(sh(ones).slice(0,2),sh(zeros).slice(0,2))).slice(0,n);
   }
+  /* אַלּוּפָה 2 (mulc2): the NEXT facts — every pair (both 2..8) whose product is
+     18..30: 3×6, 3×7, 3×8, 4×5, 4×6, 4×7, 5×5, 5×6 and their turn-arounds. Both
+     factors stay ≤ 8 so the repeated-addition chain revealed after a mistake is
+     never longer than the 8 terms the easier game already shows (2×8). One ×1 and
+     one ×0 fact are still woven in. */
+  function makePoolHard(n){
+    n=n||12;
+    const core=[];
+    for(let a=2;a<=8;a++)for(let b=2;b<=8;b++)if(a*b>=18&&a*b<=30)core.push({t:TMK,a,b});
+    const ones=[],zeros=[];
+    for(let x=6;x<=9;x++){
+      ones.push({t:TMK,a:x,b:1});ones.push({t:TMK,a:1,b:x});
+      zeros.push({t:TMK,a:x,b:0});zeros.push({t:TMK,a:0,b:x});
+    }
+    return sh(sh(core).slice(0,Math.max(1,n-2)).concat(sh(ones).slice(0,1),sh(zeros).slice(0,1))).slice(0,n);
+  }
 
   const CSS=`
   .mk-root{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
@@ -430,9 +446,9 @@ window.EXERCISES.types.mult_champ=(()=>{
 
   return{
     t:TMK,
-    modes:['mulc'],           // the אַלּוּפָה category's multiplication game
+    modes:['mulc','mulc2'],   // the אַלּוּפָה category's multiplication game (+ אַלּוּפָה 2: products 18..30)
     aidsReveal:'always',      // the exercise reveals its OWN aid on a mistake (line/chain, alternating) — no try-first lock
-    make(mode){ return mode==='mulc'?makePool(12):[]; },
+    make(mode){ return mode==='mulc'?makePool(12):mode==='mulc2'?makePoolHard(12):[]; },
     mount,
   };
 })();

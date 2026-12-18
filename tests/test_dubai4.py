@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from helpers import TIMEOUT
 
-CITY = Path(r"c:\Code\subtraction_game\backgrounds\dubai4.html").as_uri()
+CITY = (Path(__file__).resolve().parent.parent / "backgrounds" / "dubai4.html").as_uri()
 HZ = 690             # the waterline, in design units (the design is 900 high)
 
 

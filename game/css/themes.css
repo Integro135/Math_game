@@ -14,6 +14,7 @@ body.theme-dinosaurs #stars-layer{display:block}
 body.theme-frozen  #stars-layer{display:block}
 body.theme-maldives #stars-layer{display:block}
 body.theme-autumn  #stars-layer{display:block}
+body.theme-petpark #stars-layer{display:block}
 
 /* ── Savanna (Pride Rock) — warm load-flash fallback behind the canvas ── */
 body.theme-savanna #bg{
@@ -69,5 +70,11 @@ body.theme-maldives #bg{
 /* ── Autumn (golden grove) — matches the scene's golden-hour sky→meadow so any pre-load flash blends ── */
 body.theme-autumn #bg{
   background:linear-gradient(180deg,#8fa9d6 0%,#f2c98e 40%,#ffd58a 60%,#c4ac70 62%,#967a3e 100%);
+  animation:none;
+}
+
+/* ── Pet park (cats & dachshunds) — matches the scene's morning sky→lawn so any pre-load flash blends ── */
+body.theme-petpark #bg{
+  background:linear-gradient(180deg,#4FA4EE 0%,#9DD4FA 36%,#E6F6FF 62%,#C8F0A2 66%,#8CDA7A 86%,#5EBE68 100%);
   animation:none;
 }

@@ -39,8 +39,13 @@ window.EXERCISES.types.word_prob=(()=>{
      m = the ־ָה form used with MASCULINE nouns · f = the short form used with
      FEMININE nouns · 2 is the construct שְׁנֵי/שְׁתֵּי. */
   const WORDS={
-    m:{2:'שְׁנֵי',3:'שְׁלֹשָׁה',4:'אַרְבָּעָה',5:'חֲמִשָּׁה',6:'שִׁשָּׁה',7:'שִׁבְעָה',8:'שְׁמוֹנָה',9:'תִּשְׁעָה',10:'עֲשָׂרָה'},
-    f:{2:'שְׁתֵּי',3:'שָׁלֹשׁ',4:'אַרְבַּע',5:'חָמֵשׁ',6:'שֵׁשׁ',7:'שֶׁבַע',8:'שְׁמוֹנֶה',9:'תֵּשַׁע',10:'עֶשֶׂר'},
+    m:{2:'שְׁנֵי',3:'שְׁלֹשָׁה',4:'אַרְבָּעָה',5:'חֲמִשָּׁה',6:'שִׁשָּׁה',7:'שִׁבְעָה',8:'שְׁמוֹנָה',9:'תִּשְׁעָה',10:'עֲשָׂרָה',
+       // 11..20 — אַלּוּפָה 2's bigger stories (the teens keep the gender split; 20 is one form)
+       11:'אַחַד עָשָׂר',12:'שְׁנֵים עָשָׂר',13:'שְׁלֹשָׁה עָשָׂר',14:'אַרְבָּעָה עָשָׂר',15:'חֲמִשָּׁה עָשָׂר',
+       16:'שִׁשָּׁה עָשָׂר',17:'שִׁבְעָה עָשָׂר',18:'שְׁמוֹנָה עָשָׂר',19:'תִּשְׁעָה עָשָׂר',20:'עֶשְׂרִים'},
+    f:{2:'שְׁתֵּי',3:'שָׁלֹשׁ',4:'אַרְבַּע',5:'חָמֵשׁ',6:'שֵׁשׁ',7:'שֶׁבַע',8:'שְׁמוֹנֶה',9:'תֵּשַׁע',10:'עֶשֶׂר',
+       11:'אַחַת עֶשְׂרֵה',12:'שְׁתֵּים עֶשְׂרֵה',13:'שְׁלֹשׁ עֶשְׂרֵה',14:'אַרְבַּע עֶשְׂרֵה',15:'חֲמֵשׁ עֶשְׂרֵה',
+       16:'שֵׁשׁ עֶשְׂרֵה',17:'שְׁבַע עֶשְׂרֵה',18:'שְׁמוֹנֶה עֶשְׂרֵה',19:'תְּשַׁע עֶשְׂרֵה',20:'עֶשְׂרִים'},
   };
   // the spelled numeral: highlighted + UNDERLINED, agreeing with the noun's gender g.
   // carries data-n (the value) and data-emoji (the story's object) so hovering /
@@ -74,12 +79,37 @@ window.EXERCISES.types.word_prob=(()=>{
     {g:'f',e:'⭐',t:(A,B)=>'לְעֹמֶר הָיוּ '+A+' מַדְבֵּקוֹת. הוּא קָנָה עוֹד '+B+' מַדְבֵּקוֹת. כַּמָּה מַדְבֵּקוֹת יֵשׁ לוֹ?'},
   ];
 
+  /* MULTIPLICATION stories (אַלּוּפָה 2 — "simple multiplication inside the word
+     problems") — answer = a × b: A equal GROUPS (boxes / plates / trees …) with B
+     items in each. The two numbers count DIFFERENT nouns, so a template carries a
+     gender + hover-emoji for each: gA/eA for the groups, gB/eB for the items. */
+  const MUL=[
+    {gA:'f',eA:'📦',gB:'m',eB:'✏️',t:(A,B)=>'לְדָנָה יֵשׁ '+A+' קֻפְסָאוֹת. בְּכָל קֻפְסָה '+B+' עֶפְרוֹנוֹת. כַּמָּה עֶפְרוֹנוֹת יֵשׁ לְדָנָה בְּסַךְ הַכֹּל?'},
+    {gA:'f',eA:'🍽️',gB:'f',eB:'🍪',t:(A,B)=>'עַל הַשֻּׁלְחָן '+A+' צַלָּחוֹת. בְּכָל צַלַּחַת '+B+' עֻגִיּוֹת. כַּמָּה עֻגִיּוֹת יֵשׁ עַל הַשֻּׁלְחָן?'},
+    {gA:'m',eA:'🌳',gB:'m',eB:'🍎',t:(A,B)=>'בַּגַּן '+A+' עֵצִים. עַל כָּל עֵץ '+B+' תַּפּוּחִים. כַּמָּה תַּפּוּחִים יֵשׁ עַל כָּל הָעֵצִים יַחַד?'},
+    {gA:'f',eA:'👜',gB:'f',eB:'🔵',t:(A,B)=>'לְיוֹסִי '+A+' שַׂקִּיּוֹת. בְּכָל שַׂקִּית '+B+' גֻּלּוֹת. כַּמָּה גֻּלּוֹת יֵשׁ לְיוֹסִי?'},
+    {gA:'m',eA:'🧒',gB:'m',eB:'🎈',t:(A,B)=>'בַּמְּסִבָּה '+A+' יְלָדִים. לְכָל יֶלֶד '+B+' בָּלוֹנִים. כַּמָּה בָּלוֹנִים יֵשׁ לְכָל הַיְּלָדִים יַחַד?'},
+    {gA:'f',eA:'🎁',gB:'f',eB:'⭐',t:(A,B)=>'נֹעָה קָנְתָה '+A+' חֲבִילוֹת. בְּכָל חֲבִילָה '+B+' מַדְבֵּקוֹת. כַּמָּה מַדְבֵּקוֹת קָנְתָה נֹעָה?'},
+  ];
+
   /* one problem: pick an op, pick operands (both ≥2, each ≤10 so a spelled word
      exists), render the story with the operands spelled out as gender-agreeing
-     Hebrew words (underlined + tappable) */
-  function makeOne(op){
+     Hebrew words (underlined + tappable).
+     `hard` (אַלּוּפָה 2): addition CROSSES the ten (sum 11..20), subtraction counts
+     back from 11..20, and op 'mul' is a groups × items story (2..5 groups of
+     2..5 or of 10, product ≤ 30). */
+  function makeOne(op,hard){
     let a,b;
-    if(op==='add'){ a=irnd(2,10); b=irnd(2,Math.min(10,12-a)); }  // sum 4..12 (operands ≤10)
+    if(op==='mul'){
+      do{ a=irnd(2,5); b=Math.random()<0.2?10:irnd(2,5); }while(a*b>30);
+      const tp=MUL[irnd(0,MUL.length-1)];
+      return {t:TWP,a,b,op,story:tp.t(N(a,tp.gA,tp.eA),N(b,tp.gB,tp.eB))};
+    }
+    if(hard){
+      if(op==='add'){ a=irnd(6,14); b=irnd(Math.max(4,11-a),Math.min(9,20-a)); }   // sum 11..20
+      else          { b=irnd(3,9); a=irnd(Math.max(11,b+2),20); }                  // a 11..20, answer ≥ 2
+    }
+    else if(op==='add'){ a=irnd(2,10); b=irnd(2,Math.min(10,12-a)); }  // sum 4..12 (operands ≤10)
     else          { b=irnd(2,6); a=irnd(b+2,10); }          // a 4..10, answer a−b ≥ 2
     const list=(op==='add'?ADD:SUB);
     const tpl=list[irnd(0,list.length-1)];
@@ -90,13 +120,15 @@ window.EXERCISES.types.word_prob=(()=>{
   }
 
   /* a de-duplicated batch, roughly half subtraction / half addition, shuffled */
-  function makePool(n){
+  /* `hard` (אַלּוּפָה 2): every other story is a multiplication — × − × + … */
+  function makePool(n,hard){
     n=n||4;
     const out=[],seen={};
+    const HARD_OPS=['mul','sub','mul','add'];
     let guard=0;
     while(out.length<n&&guard++<200){
-      const op=out.length%2===0?'sub':'add';
-      const p=makeOne(op);
+      const op=hard?HARD_OPS[out.length%4]:(out.length%2===0?'sub':'add');
+      const p=makeOne(op,hard);
       const key=p.op+p.a+'_'+p.b;
       if(seen[key])continue;
       seen[key]=1;out.push(p);
@@ -161,8 +193,8 @@ window.EXERCISES.types.word_prob=(()=>{
     injectStyle();
     const op=(p&&p.op)||'sub';
     const A=Math.max(0,a||0), B=Math.max(0,b||0);
-    const correct=op==='add'?A+B:A-B;
-    const opSign=op==='add'?'+':'−';
+    const correct=op==='add'?A+B:op==='mul'?A*B:A-B;
+    const opSign=op==='add'?'+':op==='mul'?'×':'−';
     const story=(p&&p.story)||(A+' '+opSign+' '+B+' =');
     const FRAC=[1,0.75,0.5,0];                 // 0 mistakes→100% · 1→75% · 2→50% · 3+→0%
     let mistakes=0, solved=false, revealed=false;
@@ -298,9 +330,10 @@ window.EXERCISES.types.word_prob=(()=>{
 
   return{
     t:TWP,
-    modes:['wp','mulc'],       // 'wp' = internal handle (tester / direct setMode); mixed into אַלּוּפָה
+    modes:['wp','mulc','mulc2'],   // 'wp' = internal handle (tester / direct setMode); mixed into אַלּוּפָה + אַלּוּפָה 2
     aidsReveal:'always',       // no number-line aid — the story reveals its own equation on a mistake
-    make(mode){ return mode==='wp'?makePool(12):mode==='mulc'?makePool(4):[]; },
+    // אַלּוּפָה 2: numbers up to 20 and × stories (2 multiplication + 1 subtraction + 1 addition)
+    make(mode){ return mode==='wp'?makePool(12):mode==='mulc'?makePool(4):mode==='mulc2'?makePool(4,true):[]; },
     mount,
   };
 })();

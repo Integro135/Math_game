@@ -56,7 +56,11 @@
    three worlds and warps out — or falls into the black hole; an ASTRONAUT floats in on
    her jet pack, stays a while beside the Earth and floats away again; a star now and
    then goes supernova. (The starship and the astronaut COME AND GO — most of the time
-   neither is on screen.)
+   neither is on screen.) And every minute or so an ASTRONAUT CAT (2026-12-18) jets in
+   to a patch of bare sky beside the game — under it on a phone — and does one of four
+   things there before it waves and jets off: waves and somersaults · chases a ball of
+   wool · collects three fish snacks · stalks a laser dot. It is a rig of a dozen baked
+   parts (bakeCat) blitted at their joints, and costs nothing while it is away.
 
    Taps (on the bare sky — the game's own layers are ignored): any object → its
    Hebrew fact in the discovery bubble, plus: the black hole → a feeding frenzy
@@ -64,8 +68,8 @@
    and is pulled into a streak) · Saturn / Earth / a passing world → it spins up ·
    the Moon or a satellite → an extra lap · a galaxy → it whirls · a constellation
    → it lights up · a bright star → a supernova · the starship → a loop the loop (a hop when landed) · the
-   astronaut → a somersault · the Sun → a flare · empty sky → a burst of
-   travellers.
+   astronaut → a somersault · the astronaut cat → it stops, spins, hearts fly and it says
+   "meow" · the Sun → a flare · empty sky → a burst of travellers.
 
    Skin: game/skins/space.skin.css · Aids: space.
    Loaded by game/js/bg-loader.js (theme galaxy → space4 in themes.js).
@@ -2176,6 +2180,7 @@ window.BACKGROUNDS.space4={
     h.strokeStyle='rgba(150,162,192,.8)';h.lineWidth=1;h.beginPath();h.ellipse(30,16,10.8,9,0,0,TAU);h.stroke();
     ASTRO={k,spr:as,ph:Math.random()*TAU,spinT:null,x:0,y:0,state:'here',next:lastT+22+Math.random()*14,t0:0,dur:1,from:null,to:null,arc:0,tum:0,
            puffs:[],lastPuff:0,visits:0};
+    buildCat();
   }
   // ── where the ship sets down on a world right now: the point on top of it (Saturn: its tilted pole),
   //    the outward normal there, and the world's centre / size (null = that world isn't on screen)
@@ -2266,7 +2271,9 @@ window.BACKGROUNDS.space4={
   }
   function updateShip(t,dt){
     const S=SHIP;
-    if(S.state==='away'){if(t>=S.next&&!stopped&&SHIP_SHEET)startVisit(t);return;}
+    if(S.state==='away'){
+      if(t>=S.next&&!stopped&&SHIP_SHEET){if(CAT&&CAT.state!=='away')S.next=t+3;else startVisit(t);}   // (one visitor at a time: it waits for the astronaut cat to go, as the cat waits for it)
+      return;}
     let x=S.x,y=S.y,thT=null,legK=0,thr=1,jets=0,beam=0;
     const hdg=()=>{const vx=x-S.x,vy=y-S.y;if(Math.abs(vx)>.25*dt*60)S.face=vx>0?1:-1;
       return(vx||vy)?clamp(Math.atan2(vy*S.face,vx*S.face),-1,1):S.th;};
@@ -2445,12 +2452,410 @@ window.BACKGROUNDS.space4={
     ctx.setTransform(DPR2,0,0,DPR2,0,0);
   }
 
+  /* ── THE ASTRONAUT CAT (2026-12-18 — the user: "add an astronaut cat that comes by now and then").
+     A visitor, like the starship and the astronaut: most of the time it is NOT on screen. Now and
+     then (the first time 20–32 s after the scene opens, then 50–85 s after it left; it waits while
+     the starship is busy, but never more than 40 s) it jets in from an edge on warm puffs — a ginger
+     tabby in a glass bubble helmet (ears, whiskers and all), a white suit with coral boots, cream
+     mittens with pink toe beans, and its tail in a ringed sleeve of its own — does ONE of four
+     things and jets off again:
+       wave  — floats, waves a paw, turns a slow somersault, waves the other paw
+       yarn  — lets go of a ball of wool and chases it, batting it away, until it catches it and
+               carries it off in a hug
+       fish  — three fish snacks pop up; it paddles to each and pockets it (a happy squint, a heart)
+       laser — a red dot: it watches, wiggles, pounces — the dot hops away each time, then is gone
+     The four take turns out of a shuffled bag, so two visits in a row never look the same. It plays
+     where the game leaves the sky bare: beside the game's column on a wide screen (either side — on
+     the hole's side only well below the hole), under it on a narrow one; always more than 3.8 hole
+     radii from the hole, and it comes and goes by the nearest edge (never up past the hole).
+     ART: PAINT ONCE, BLIT MANY like the rest — a dozen small sprites baked once per page (a leg, an
+     arm, the two bones of the tail, the body with its pack, the head in its helmet with four faces:
+     open · blink · happy · wide, the toys, a heart); a frame is ~10 blits posed by a little rig
+     (shoulders, hips, tail, neck) — no gradient, no clip, and nothing at all while it is away.
+     A tap: it stops what it is doing (its own clock stands still, so it stays under the finger),
+     spins happily, hearts float up, a "מְיָאוּ!" bubble opens over its helmet — and its fact
+     (Félicette, 1963) above that; then it plays on.                                                 */
+  let CAT=null,CATSPR=null,catBag=[];
+  const CAT_ACTS=['wave','yarn','fish','laser'];
+  const lerp=(a,b,u)=>a+(b-a)*u;
+  function bakeCat(){
+    const CS=2;                                                 // baked at twice the sprites' ratio: it is drawn large, and turned
+    const part=(w,h,ox,oy,draw)=>{const s=mk(w*CS,h*CS),g=s.g;g.scale(CS,CS);g.translate(ox,oy);g.lineCap='round';g.lineJoin='round';draw(g);return{c:s.c,w,h,ox,oy};};
+    const SUIT='#fbfcff',SHADE='#a9b4ce',TEAL='#43cfc0',CORAL='#ff8a5c',FUR='#f8a548',FUR_D='#d8742a',CREAM='#fff3e0',PINK='#ff8fb0',INK='#5a2e12';
+    const ring=(g,x,y,a,half,w)=>{g.strokeStyle=TEAL;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(x-Math.cos(a)*half,y-Math.sin(a)*half);g.lineTo(x+Math.cos(a)*half,y+Math.sin(a)*half);g.stroke();g.lineCap='round';};
+    // a leg (pivot: the hip), hanging down: the suit, a teal ankle ring, a coral boot with its sole
+    const leg=part(18,27,9,4,g=>{
+      g.strokeStyle=SHADE;g.lineWidth=12.6;g.beginPath();g.moveTo(.7,.4);g.lineTo(.7,11.4);g.stroke();
+      g.strokeStyle=SUIT;g.lineWidth=11;g.beginPath();g.moveTo(0,0);g.lineTo(0,11);g.stroke();
+      ring(g,0,10.4,0,5.5,2.4);
+      g.fillStyle=lg(g,0,11,0,21,[[0,'#ffa680'],[1,'#ee6238']]);g.beginPath();g.roundRect(-6.8,11.6,15.2,9.2,4.6);g.fill();
+      g.fillStyle='#b4441f';g.beginPath();g.roundRect(-6.2,18.9,14,2.2,1.1);g.fill();
+      g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.ellipse(-2.4,14.2,2.5,1.2,-.25,0,TAU);g.fill();
+    });
+    // an arm (pivot: the shoulder), hanging down: the sleeve, a teal cuff, a cream mitten with pink toe beans
+    const arm=part(18,32,9,6,g=>{
+      g.strokeStyle=SHADE;g.lineWidth=11.4;g.beginPath();g.moveTo(.7,.4);g.lineTo(.7,13.4);g.stroke();
+      g.strokeStyle=SUIT;g.lineWidth=10;g.beginPath();g.moveTo(0,0);g.lineTo(0,13);g.stroke();
+      ring(g,0,12.2,0,5,2.4);
+      g.fillStyle=rg(g,-1.6,16.6,1,8.4,[[0,'#ffffff'],[.65,'#fff1dc'],[1,'#e2c7a4']]);g.beginPath();g.arc(0,18.6,6.7,0,TAU);g.fill();
+      g.fillStyle=PINK;g.beginPath();g.ellipse(0,20.2,2.8,2.2,0,0,TAU);g.fill();
+      for(const[x,y]of[[-3.4,16.7],[0,15.5],[3.4,16.7]]){g.beginPath();g.arc(x,y,1.3,0,TAU);g.fill();}
+    });
+    // the tail, in a sleeve of its own: two bones (pivots: where it leaves the body · the joint), ringed, a coral cap on the tip
+    const tailA=part(31,18,6,9,g=>{
+      const P=()=>{g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(10,3,19,-1.5);g.stroke();};
+      g.strokeStyle=SHADE;g.lineWidth=9.6;P();g.strokeStyle=SUIT;g.lineWidth=8;P();
+      ring(g,7,1.6,Math.PI/2+.12,4,2);ring(g,14,.6,Math.PI/2-.3,4,2);
+    });
+    const tailB=part(27,27,6,20,g=>{
+      const P=()=>{g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(9,1,13,-9);g.stroke();};
+      g.strokeStyle=SHADE;g.lineWidth=9.6;P();g.strokeStyle=SUIT;g.lineWidth=8;P();
+      ring(g,7.4,-1.2,Math.PI/2-.75,4,2);
+      g.fillStyle=rg(g,12,-11.6,.5,6,[[0,'#ffc09a'],[.6,CORAL],[1,'#e25f30']]);g.beginPath();g.arc(13.3,-10,5.2,0,TAU);g.fill();
+      g.fillStyle='rgba(255,255,255,.65)';g.beginPath();g.arc(11.6,-11.8,1.4,0,TAU);g.fill();
+    });
+    // the body (pivot: its middle): the life-support pack behind with its two jets, the collar the helmet sits on, the chubby suit, a fish on the chest
+    const torso=part(60,56,30,28,g=>{
+      g.fillStyle=lg(g,-22,0,22,0,[[0,'#7b86a6'],[.5,'#c9d1e2'],[1,'#7b86a6']]);g.beginPath();g.roundRect(-22,-18,44,35,9);g.fill();
+      g.fillStyle=CORAL;g.beginPath();g.roundRect(-21.2,-9,3,13,1.5);g.roundRect(18.2,-9,3,13,1.5);g.fill();
+      for(const x of[-17.5,17.5]){g.fillStyle=lg(g,0,15,0,24,[[0,'#6a7596'],[1,'#353d58']]);g.beginPath();g.moveTo(x-3.4,15);g.lineTo(x+3.4,15);g.lineTo(x+5.2,23.6);g.lineTo(x-5.2,23.6);g.closePath();g.fill();}
+      g.fillStyle=lg(g,-17,0,17,0,[[0,'#dde3f1'],[.42,'#ffffff'],[1,'#c2cbdf']]);g.beginPath();g.roundRect(-17,-14,34,35,[13,13,16,16]);g.fill();
+      g.fillStyle=lg(g,0,8,0,21,[[0,'rgba(120,134,170,0)'],[1,'rgba(120,134,170,.42)']]);g.beginPath();g.roundRect(-17,6,34,15,[0,0,16,16]);g.fill();
+      g.strokeStyle=TEAL;g.lineWidth=2.2;g.lineCap='butt';g.beginPath();g.moveTo(-16.6,12.6);g.quadraticCurveTo(0,15.4,16.6,12.6);g.stroke();g.lineCap='round';   // the belt
+      g.fillStyle=lg(g,0,-6,0,8,[[0,'#eef2fa'],[1,'#c9d2e6']]);g.beginPath();g.roundRect(-9.5,-5.4,19,12.4,3.4);g.fill();g.strokeStyle='rgba(104,118,156,.6)';g.lineWidth=.8;g.stroke();   // the chest plate…
+      g.fillStyle=CORAL;g.beginPath();g.ellipse(-1.2,-.4,4.6,2.9,0,0,TAU);g.fill();g.beginPath();g.moveTo(2.6,-.4);g.lineTo(6.6,-3.2);g.lineTo(6.6,2.4);g.closePath();g.fill();   // …with a fish on it
+      g.fillStyle='#fff';g.beginPath();g.arc(-3.4,-1.1,.85,0,TAU);g.fill();
+      for(const[x,c]of[[-5,'#8fe8c0'],[0,'#ffd86a'],[5,'#9ec2ff']]){g.fillStyle=c;g.beginPath();g.arc(x,4.3,1.25,0,TAU);g.fill();}
+      g.fillStyle=lg(g,0,-15,0,-6,[[0,'#f2f5fb'],[.55,'#b9c3da'],[1,'#8792b0']]);g.beginPath();g.roundRect(-14,-14.6,28,8.4,4.2);g.fill();       // the collar
+      g.fillStyle=CORAL;g.fillRect(-12.4,-10.2,24.8,1.7);
+    });
+    // the head in its glass bubble (pivot: the neck — the helmet's centre is 24 above it), with one of four faces
+    const head=mode=>part(64,70,30,60,g=>{
+      g.translate(0,-24);const R=27;
+      g.strokeStyle='#9aa6c2';g.lineWidth=1.6;g.beginPath();g.moveTo(20.6,-17.4);g.lineTo(27.5,-30);g.stroke();                               // the aerial (its lamp is lit live)
+      g.fillStyle=CORAL;g.beginPath();g.arc(27.5,-30.5,2.6,0,TAU);g.fill();
+      g.fillStyle=rg(g,0,0,4,R,[[0,'rgba(150,200,255,.10)'],[.72,'rgba(150,200,255,.17)'],[1,'rgba(176,220,255,.4)']]);g.beginPath();g.arc(0,0,R,0,TAU);g.fill();   // the glass, behind
+      for(const sx of[-1,1]){                                                                                                             // the ears
+        g.fillStyle=FUR;g.beginPath();g.moveTo(sx*18,-2);g.quadraticCurveTo(sx*19,-17.5,sx*14.6,-21);g.quadraticCurveTo(sx*8,-16.5,sx*3,-9.5);g.closePath();g.fill();
+        g.fillStyle='#ffc3cc';g.beginPath();g.moveTo(sx*15.6,-6);g.quadraticCurveTo(sx*16.4,-14.8,sx*14.2,-17.4);g.quadraticCurveTo(sx*10.6,-14,sx*7.6,-9.6);g.closePath();g.fill();}
+      g.fillStyle=rg(g,-4,-2,2,23,[[0,'#ffbe68'],[.68,FUR],[1,'#e2852a']]);g.beginPath();g.ellipse(0,3.5,19.5,16.5,0,0,TAU);g.fill();              // the head
+      g.strokeStyle=FUR_D;g.lineWidth=1.7;                                                                                               // tabby stripes
+      for(const[x0,y0,x1,y1]of[[0,-12.2,0,-7],[-4.8,-11.4,-3.9,-7.4],[4.8,-11.4,3.9,-7.4],[-18.4,1.4,-14.6,2.2],[-18.2,5.6,-14.6,5.6],[18.4,1.4,14.6,2.2],[18.2,5.6,14.6,5.6]]){g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();}
+      g.fillStyle='rgba(255,120,150,.34)';for(const sx of[-1,1]){g.beginPath();g.arc(sx*13.4,9.2,3.3,0,TAU);g.fill();}                       // a blush
+      g.fillStyle=CREAM;for(const[x,y,rx,ry]of[[-4.2,10.6,5.5,4.7],[4.2,10.6,5.5,4.7],[0,13.6,4.6,3.8]]){g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fill();}   // the muzzle
+      for(const sx of[-1,1]){const ex=sx*8.2,ey=1.6;                                                                                     // the eyes
+        if(mode==='blink'){g.strokeStyle=INK;g.lineWidth=1.5;g.beginPath();g.moveTo(ex-4.2,ey);g.quadraticCurveTo(ex,ey+3.6,ex+4.2,ey);g.stroke();}
+        else if(mode==='happy'){g.strokeStyle=INK;g.lineWidth=1.7;g.beginPath();g.moveTo(ex-4.2,ey+2);g.quadraticCurveTo(ex,ey-4,ex+4.2,ey+2);g.stroke();}
+        else{const big=mode==='wide'?1.14:1;
+          g.fillStyle='#8fdc62';g.beginPath();g.ellipse(ex,ey,4.5*big,5.1*big,0,0,TAU);g.fill();
+          g.fillStyle='#1c120c';g.beginPath();g.ellipse(ex,ey+.2,(mode==='wide'?4.1:3.3)*big,4.3*big,0,0,TAU);g.fill();
+          g.fillStyle='#fff';g.beginPath();g.arc(ex-1.4,ey-1.7,1.6*big,0,TAU);g.fill();g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.arc(ex+1.5,ey+2,.8,0,TAU);g.fill();
+          g.strokeStyle=INK;g.lineWidth=1;g.beginPath();g.ellipse(ex,ey,4.5*big,5.1*big,0,Math.PI*1.08,Math.PI*1.92);g.stroke();}}
+      g.fillStyle=PINK;g.beginPath();g.moveTo(-2.4,6.7);g.quadraticCurveTo(0,5.7,2.4,6.7);g.quadraticCurveTo(0,10.2,-2.4,6.7);g.fill();                // the nose
+      g.strokeStyle='#96552e';g.lineWidth=1;                                                                                             // the mouth
+      if(mode==='wide'){g.fillStyle='#b8506a';g.beginPath();g.ellipse(0,11.8,1.7,2,0,0,TAU);g.fill();}
+      else if(mode==='happy'){g.fillStyle='#c0506e';g.beginPath();g.moveTo(-3.4,10.4);g.quadraticCurveTo(0,16.2,3.4,10.4);g.closePath();g.fill();g.beginPath();g.moveTo(-3.8,10.3);g.lineTo(3.8,10.3);g.stroke();}
+      else{g.beginPath();g.moveTo(0,8.8);g.lineTo(0,10.3);g.moveTo(-3.7,10.6);g.quadraticCurveTo(-1.7,12.8,0,10.3);g.quadraticCurveTo(1.7,12.8,3.7,10.6);g.stroke();}
+      g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=.75;                                                                              // whiskers
+      for(const sx of[-1,1])for(const[y0,y1]of[[9.2,6.6],[10.6,10.4],[12,14.2]]){g.beginPath();g.moveTo(sx*8.6,y0);g.lineTo(sx*21.6,y1);g.stroke();}
+      g.strokeStyle='rgba(236,246,255,.92)';g.lineWidth=1.5;g.beginPath();g.arc(0,0,R-.75,0,TAU);g.stroke();                                // the glass, in front: its rim and the light on it
+      g.strokeStyle='rgba(255,255,255,.86)';g.lineWidth=2.8;g.beginPath();g.arc(0,0,R-5.4,Math.PI*1.08,Math.PI*1.38);g.stroke();
+      g.lineWidth=2.4;g.beginPath();g.arc(0,0,R-5.4,Math.PI*1.45,Math.PI*1.49);g.stroke();
+      g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=1.8;g.beginPath();g.arc(0,0,R-4.6,Math.PI*.1,Math.PI*.32);g.stroke();
+    });
+    // the toys: a ball of wool · a fish snack · a heart
+    const yarn=part(20,20,10,10,g=>{
+      g.fillStyle=rg(g,-2.6,-2.8,.6,9.4,[[0,'#ffc2dd'],[.55,'#ff7fb4'],[1,'#d8487f']]);g.beginPath();g.arc(0,0,8.6,0,TAU);g.fill();
+      g.strokeStyle='rgba(196,52,112,.75)';g.lineWidth=.9;
+      for(const[rx,ry,a]of[[8,3.2,.5],[8,5.6,.5],[7.6,2.6,-.9],[7.8,5.2,-.9],[8.2,7.4,2.1]]){g.beginPath();g.ellipse(0,0,rx,ry,a,0,TAU);g.stroke();}
+      g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.ellipse(-3.2,-3.6,2.3,1.4,-.6,0,TAU);g.fill();
+    });
+    const fish=part(26,16,13,8,g=>{
+      g.fillStyle=lg(g,0,-5,0,5,[[0,'#ffe07a'],[1,'#ff9f2e']]);
+      g.beginPath();g.moveTo(4.4,0);g.lineTo(11,-5.2);g.quadraticCurveTo(9.2,0,11,5.2);g.closePath();g.fill();
+      g.beginPath();g.ellipse(-2,0,8.2,5.2,0,0,TAU);g.fill();
+      g.strokeStyle='rgba(206,110,20,.7)';g.lineWidth=.9;g.beginPath();g.arc(-4.4,0,4.6,-.9,.9);g.stroke();g.beginPath();g.arc(-.6,0,4.6,-.8,.8);g.stroke();
+      g.fillStyle='#3a2410';g.beginPath();g.arc(-6.6,-1.2,1.1,0,TAU);g.fill();g.fillStyle='rgba(255,255,255,.7)';g.beginPath();g.ellipse(-3,-3,3,1.1,-.2,0,TAU);g.fill();
+    });
+    const heart=part(14,13,7,6.5,g=>{
+      g.fillStyle=lg(g,0,-5,0,6,[[0,'#ff9cc0'],[1,'#ff5f93']]);g.beginPath();g.moveTo(0,-2.2);g.bezierCurveTo(-3.6,-7.4,-8.6,-1.6,0,5.4);g.bezierCurveTo(8.6,-1.6,3.6,-7.4,0,-2.2);g.fill();
+      g.fillStyle='rgba(255,255,255,.7)';g.beginPath();g.ellipse(-2.6,-2.6,1.5,1,-.6,0,TAU);g.fill();
+    });
+    return{leg,arm,tailA,tailB,torso,yarn,fish,heart,part,meow:null,head:{open:head('open'),blink:head('blink'),happy:head('happy'),wide:head('wide')}};
+  }
+  // the "meow" bubble is lettered the first time it is wanted (the page's fonts are in by then)
+  function catMeowSpr(){
+    if(CATSPR.meow)return CATSPR.meow;
+    return(CATSPR.meow=CATSPR.part(58,32,29,16,g=>{
+      g.fillStyle='rgba(255,255,255,.96)';g.beginPath();g.roundRect(-27,-14,54,24,11);g.fill();
+      g.beginPath();g.moveTo(-7,8);g.lineTo(0,15.4);g.lineTo(5,8);g.closePath();g.fill();
+      g.fillStyle='#ff5f93';g.font="bold 15px 'Fredoka One','Nunito','Segoe UI',Arial,sans-serif";g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+      g.fillText('מְיָאוּ!',0,-1.6);
+    }));
+  }
+  function buildCat(){
+    if(!CATSPR)CATSPR=bakeCat();                               // once per page: a new layout only moves it
+    CAT={k:clamp(M/800,.68,1.15),state:'away',next:null,due:null,act:null,last:CAT?CAT.last:null,lastZ:CAT?CAT.lastZ:-1,A:null,zone:null,
+         x:-999,y:-999,hx:-999,hy:-999,fx:1,flipT:0,t0:0,dur:1,from:null,to:null,arc:0,ph:Math.random()*TAU,pose:null,eyes:'open',
+         blinkAt:0,spinT:null,spinDir:1,meowT:null,hearts:[],puffs:[],lastPuff:0,toy:null,S:null,visits:CAT?CAT.visits:0,taps:CAT?CAT.taps:0,lag:0};
+  }
+  // where it may play: the bare sky beside the game's column (700 px, centred) — or under the game on a narrow screen
+  function catZones(){
+    const k=CAT.k,mx=54*k+8,side=(W-720)/2,Z=[];
+    if(side-34*k-mx>=20){
+      Z.push({x0:mx,x1:side-34*k,y0:H*.16,y1:H*.84});                                                   // left of the column
+      const y0=Math.max(H*.56,BH.y+BH.r*4.8);if(y0<H*.8)Z.push({x0:W-side+34*k,x1:W-mx,y0,y1:H*.86});     // right of it — well below the hole
+    }else Z.push({x0:W*.16,x1:W*.84,y0:H*.64,y1:H*.82});
+    return Z;
+  }
+  // its spot for this visit: clear of the worlds and the crew if it can be, and not the side it played on last time
+  function catAnchor(){
+    const Z=catZones(),k=CAT.k;let best=null,bs=-1e9;
+    const others=[[EARTH.x,EARTH.y,earthOn()?EARTH.r*1.6:0],[PLANET.x,PLANET.y,saturnOn()?PLANET.r*2.2:0],[ASTRO.x,ASTRO.y,ASTRO.state!=='away'?40*ASTRO.k:0],[SHIP.x,SHIP.y,SHIP.state!=='away'?SHIP_LEN*SHIP.k*.6:0]];
+    for(let i=0;i<12;i++){const zi=(Math.random()*Z.length)|0,z=Z[zi],p={x:rnd(z.x0,z.x1),y:rnd(z.y0,z.y1),z,zi};
+      let s=M*.2;for(const[ox,oy,r]of others)if(r)s=Math.min(s,Math.hypot(p.x-ox,p.y-oy)-r-44*k);
+      s+=Math.random()*M*.04+(Z.length>1&&zi!==CAT.lastZ?M*.06:0);
+      if(s>bs){bs=s;best=p;}}
+    return best;
+  }
+  // a point just off the screen to come in from / go out to: the nearer side edge (the top now and then, on the left) — never up past the hole
+  function catEdge(p){
+    const mg=60*CAT.k+20,left=p.x<W/2;
+    if(left&&Math.random()<.3&&p.y<H*.6)return{x:clamp(p.x+rnd(-.08,.08)*W,W*.04,W*.4),y:-mg};
+    return{x:left?-mg:W+mg,y:clamp(p.y+rnd(-.14,.14)*H,left?H*.1:Math.max(H*.5,BH.y+BH.r*4.6),H*.84)};
+  }
+  // how far an act may range sideways (f of its zone's width, at most `max`), and round which x: its toys stay in the zone —
+  // out from under the game — give or take a paw
+  function catSpan(f,max){
+    const z=CAT.zone,k=CAT.k,w=z.x1-z.x0,mid=(z.x0+z.x1)/2,R=clamp(w*f,24*k,Math.min(max,w/2+12*k));
+    return{R,cx:clamp(CAT.A.x,Math.min(mid,z.x0+R-12*k),Math.max(mid,z.x1-R+12*k))};
+  }
+  // keep a point of its play inside the frame, beside its zone and out of the hole's neighbourhood
+  function catClamp(p){
+    const k=CAT.k,z=CAT.zone,lim=BH.r*3.8+40*k;let x=z?clamp(p.x,z.x0-14*k,z.x1+14*k):p.x,y=p.y;const d=Math.hypot(x-BH.x,y-BH.y)||1;
+    if(d<lim){x=BH.x+(x-BH.x)/d*lim;y=BH.y+(y-BH.y)/d*lim;}
+    const sx=x-SUN.x,floor=Math.min(H,SUN.y-Math.sqrt(Math.max(0,SUN.r*SUN.r-sx*sx)))-44*k;   // the bottom of the frame — or the Sun's limb, where it rises above it
+    return{x:clamp(x,40*k,W-40*k),y:clamp(y,64*k,floor)};
+  }
+  const catArc=(f,g)=>{const dx=g.x-f.x,dy=g.y-f.y,l=Math.hypot(dx,dy)||1,toC=(-dy/l)*(W/2-(f.x+g.x)/2)+(dx/l)*(H/2-(f.y+g.y)/2);return(toC>=0?1:-1)*M*rnd(.02,.05);};   // a path bows toward the middle of the screen
+  // a new visit (the scheduler's and the hook's entry); act: one of CAT_ACTS, or none → the next out of the bag
+  function startCat(t,act){
+    const C=CAT;
+    if(!catBag.length){catBag=CAT_ACTS.slice().sort(()=>Math.random()-.5);if(catBag.length>1&&catBag[catBag.length-1]===C.last)catBag.reverse();}
+    if(act&&CAT_ACTS.indexOf(act)>=0){const i=catBag.indexOf(act);if(i>=0)catBag.splice(i,1);}else act=catBag.pop();
+    const A=catAnchor(),E=catEdge(A);
+    C.act=act;C.last=act;C.A=A;C.zone=A.z;C.lastZ=A.zi;C.state='in';C.t0=t;C.from=E;C.to=A;
+    C.dur=clamp(Math.hypot(A.x-E.x,A.y-E.y)/(M*.2),2.2,4.2);C.arc=catArc(E,A);
+    C.x=E.x;C.y=E.y;C.hx=E.x;C.hy=E.y;C.fx=A.x>=E.x?-1:1;C.flipT=t;C.pose=null;C.eyes='open';
+    C.toy=null;C.S={};C.hearts.length=0;C.puffs.length=0;C.spinT=C.meowT=null;C.blinkAt=t+rnd(1.2,2.6);C.due=null;C.lag=0;C.visits++;
+    return act;
+  }
+  function catGo(t){
+    const C=CAT,E=catEdge({x:C.x,y:C.y});
+    C.state='out';C.t0=t;C.from={x:C.x,y:C.y};C.to=E;C.dur=clamp(Math.hypot(E.x-C.x,E.y-C.y)/(M*.17),2.4,4.6);C.arc=catArc(C.from,E);
+    C.fx=E.x>=C.x?-1:1;C.flipT=t;
+  }
+  // (two clocks: the scene's — the spin, the "meow", the hearts, the puffs, its blink — and the cat's own, which its act, its flight and its toys run on.
+  //  The cat's clock stands still while it answers a tap — see drawCat — so the hearts are timed on the scene's: lastT)
+  function catHearts(n){const C=CAT,k=C.k,t=lastT;for(let i=0;i<n&&C.hearts.length<8;i++)C.hearts.push({x:C.x+rnd(-18,18)*k,y:C.y-rnd(30,52)*k,vx:rnd(-16,16)*k,vy:-rnd(26,44)*k,t0:t+i*.09,life:rnd(1.1,1.5),ph:Math.random()*TAU,z:rnd(.8,1.25)});}
+  function catTap(t){const C=CAT;C.taps++;if(C.spinT===null){C.spinT=t;C.spinDir=Math.random()<.5?-1:1;}C.meowT=t;catHearts(lite()?3:5);}
+  // the angle an arm must take (0 = hanging down, + = toward the cat's own front) to point from its shoulder at a spot on the screen
+  function catAim(C,P,sx,sy,tx,ty){
+    const c=Math.cos(P.rot),s=Math.sin(P.rot),k=C.k,ox=P.x+(c*C.fx*sx-s*sy)*k,oy=P.y+(s*C.fx*sx+c*sy)*k,dx=tx-ox,dy=ty-oy;
+    let th=Math.atan2(-(dx*c+dy*s)*C.fx,-dx*s+dy*c);if(th<-1.3)th+=TAU;return th;
+  }
+  const catFace=(C,t,dx)=>{if(Math.abs(dx)>14*C.k&&t-C.flipT>.7){const f=dx>0?-1:1;if(f!==C.fx){C.fx=f;C.flipT=t;}}};   // it turns to face the way it is going (its front is its −x side: the tail trails)
+  // ── the four things it does. Each poses P (where it is, how it leans, shoulders aL/aR, hips lL/lR, the neck, the eyes) and ends the visit with catGo
+  const CAT_DO={
+    wave(C,P,t,dt,a){
+      const k=C.k,env=(a0,a1)=>smooth(clamp((a-a0)/.4,0,1))*smooth(clamp((a1-a)/.4,0,1));
+      const w1=env(.5,3.3),w2=env(6,8.5),sp=clamp((a-3.5)/2.4,0,1);
+      P.x=C.A.x+Math.sin(a*.7)*7*k;P.y=C.A.y+Math.sin(a*1.1)*9*k;
+      P.aL=lerp(P.aL,2.5+Math.sin(a*9.5)*.36,w1);P.aR=lerp(P.aR,-2.5-Math.sin(a*9.5)*.36,w2);P.head+=.11*(w1-w2);
+      if(sp>0&&sp<1){const st=Math.sin(Math.PI*sp);P.rot+=TAU*easeIO(sp);P.aL=lerp(P.aL,1.9,st);P.aR=lerp(P.aR,-1.9,st);P.lL=lerp(P.lL,.7,st);P.lR=lerp(P.lR,-.7,st);P.eyes='happy';}
+      if(a>=8.9)catGo(t);
+    },
+    yarn(C,P,t,dt,a){
+      const k=C.k,A=C.A,DUR=10.4;let S=C.S;
+      if(!S.init){const sp=catSpan(.6,M*.13);S=C.S={init:1,ph:Math.random()*TAU,Rx:sp.R,cx:sp.cx,Ry:M*.085,kx:0,ky:0,kvx:0,kvy:0,batAt:t+1.6,batT:-9,px:C.x,py:C.y,vx:0,vy:0,got:false};
+        C.toy={kind:'yarn',x:C.x,y:C.y,rot:0,t0:t,tr:[],lastTr:0,held:true};}
+      const T=C.toy,e0=smooth(Math.min(1,a/1.1)),e1=smooth(clamp((a-(DUR-2))/.5,0,1)),free=e0*(1-e1);
+      // the ball's own slow wander, plus whatever the last bat gave it
+      S.kx+=S.kvx*dt;S.ky+=S.kvy*dt;{const dm=Math.exp(-dt*3.2),rs=Math.exp(-dt*.8);S.kvx*=dm;S.kvy*=dm;S.kx*=rs;S.ky*=rs;}
+      const wq=catClamp({x:S.cx+Math.sin(a*.85+S.ph)*S.Rx+S.kx,y:A.y+Math.sin(a*1.3+S.ph*1.7)*S.Ry+S.ky});
+      // the cat: a soft spring toward a spot a little short of the ball
+      let dx=T.x-S.px,dy=T.y-S.py,d=Math.hypot(dx,dy)||1;
+      if(free>.5){const tx=T.x-dx/d*36*k,ty=T.y-dy/d*36*k+8*k;S.vx+=((tx-S.px)*4.2-S.vx*3.3)*dt;S.vy+=((ty-S.py)*4.2-S.vy*3.3)*dt;}   // (soft: the ball keeps getting away)
+      else{S.vx*=Math.exp(-dt*4);S.vy*=Math.exp(-dt*4);}
+      S.px+=S.vx*dt;S.py+=S.vy*dt;
+      {const z=C.zone,m=14*k;if(S.px<z.x0-m){S.px=z.x0-m;S.vx=Math.max(0,S.vx);}else if(S.px>z.x1+m){S.px=z.x1+m;S.vx=Math.min(0,S.vx);}}
+      P.x=S.px;P.y=S.py;
+      const sp=Math.min(1,Math.hypot(S.vx,S.vy)/(M*.12));
+      P.rot+=clamp(S.vx/(M*.3),-1,1)*.38;P.lL+=Math.sin(t*8)*.34*sp;P.lR+=Math.sin(t*8+Math.PI)*.34*sp;
+      if(free>.5)catFace(C,t,dx);
+      // the ball: in its paws at first and at the end, on its own in between
+      const cs=Math.cos(P.rot),sn=Math.sin(P.rot),hx=P.x-sn*8*k,hy=P.y+cs*8*k,ox=T.x,oy=T.y;
+      T.x=lerp(hx,wq.x,free);T.y=lerp(hy,wq.y,free);T.held=free<.06;T.rot+=((T.x-ox)-(T.y-oy)*.4)/(9*k);
+      dx=T.x-P.x;dy=T.y-P.y;d=Math.hypot(dx,dy)||1;
+      if(free>.9){
+        if(d<42*k&&t>S.batAt){S.batT=t;S.batAt=t+rnd(1.15,1.8);S.kvx+=dx/d*300*k;S.kvy+=dy/d*240*k;}       // a bat: off it goes
+        const th=catAim(C,P,-15.5,-7,T.x,T.y),near=smooth(clamp((120*k-d)/(70*k),0,1)),bp=(t-S.batT)/.32;
+        P.aL=lerp(P.aL,th+.12,.6+.4*near);P.aR=lerp(P.aR,th-.5,near*.8);if(bp>=0&&bp<1)P.aL+=Math.sin(Math.PI*bp)*.9;   // one paw always out after it, both when it is close
+        P.eyes=d<90*k?'wide':'open';P.head+=clamp(dx/(90*k),-1,1)*.1;
+      }else if(free<.5){P.aL=lerp(P.aL,-.4,1-free*2);P.aR=lerp(P.aR,.4,1-free*2);if(a>1){P.eyes='happy';if(!S.got){S.got=true;catHearts(2);}}}   // a hug
+      if(a>=DUR)catGo(t);
+    },
+    fish(C,P,t,dt,a){
+      const k=C.k,A=C.A;let S=C.S;
+      if(!S.init){const sp=catSpan(.5,M*.08),s0=Math.random()<.5?1:-1;
+        S=C.S={init:1,i:0,legT:t+.75,from:{x:C.x,y:C.y},nomT:-9,dir:s0,
+          F:[[-1,-.9],[1,-.1],[-.75,.8]].map(([fx,fy],i)=>{const q=catClamp({x:sp.cx+s0*fx*sp.R,y:A.y+fy*M*.075});return{x:q.x,y:q.y,t0:t+.12+i*.26,got:null,ph:Math.random()*TAU};})};
+        C.toy={kind:'fish',F:S.F};}
+      const cur=S.F[S.i];
+      if(cur){
+        const u=clamp((t-S.legT)/1.45,0,1),e=easeIO(u),dirx=cur.x-S.from.x>=0?1:-1,sx=cur.x-dirx*29*k,sy=cur.y+17*k,mv=Math.sin(Math.PI*u);
+        if(u>0&&u<.5)C.fx=-dirx;
+        P.x=lerp(S.from.x,sx,e);P.y=lerp(S.from.y,sy,e)-mv*10*k;
+        P.rot+=dirx*.3*mv;P.lL+=Math.sin(t*9)*.4*mv;P.lR+=Math.sin(t*9+Math.PI)*.4*mv;P.jet=mv>.5?1:0;
+        P.aL=lerp(P.aL,catAim(C,P,-15.5,-7,cur.x,cur.y),smooth(Math.min(1,u*2)));P.aR=lerp(P.aR,-.2,mv);P.head-=.08*smooth(u);
+        if(u>=1&&cur.got===null){cur.got=t;S.nomT=t;catHearts(1);
+          for(let i=0;i<5&&SPARKS.length<48;i++){const an=Math.random()*TAU,v=40+Math.random()*50;SPARKS.push({x:cur.x,y:cur.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v,t0:lastT,life:.5+Math.random()*.3});}}
+        if(cur.got!==null&&t-cur.got>.8){S.i++;S.from={x:P.x,y:P.y};S.legT=t;}
+      }else{                                                    // all three pocketed: a happy somersault, and off
+        const sp=clamp((t-S.legT)/1.7,0,1),st=Math.sin(Math.PI*sp);
+        P.x=S.from.x;P.y=S.from.y-st*8*k;P.rot+=S.dir*TAU*easeIO(sp);P.aL=lerp(P.aL,1.9,st);P.aR=lerp(P.aR,-1.9,st);P.lL=lerp(P.lL,.7,st);P.lR=lerp(P.lR,-.7,st);P.eyes='happy';
+        if(sp>=1)catGo(t);
+      }
+      if(t-S.nomT<.75){P.eyes='happy';P.y-=Math.sin(Math.PI*(t-S.nomT)/.75)*4*k;}
+    },
+    laser(C,P,t,dt,a){
+      const k=C.k,A=C.A;let S=C.S;
+      const spot=()=>{const sp=catSpan(.55,M*.1);let q=null;
+        for(let i=0;i<14;i++){q=catClamp({x:sp.cx+rnd(-1,1)*sp.R,y:A.y+rnd(-1,1)*M*.075});if(Math.hypot(q.x-S.px,q.y-S.py)>54*k)break;}return q;};
+      if(!S.init){S=C.S={init:1,px:C.x,py:C.y,n:0,ph0:t,st:'watch',from:null,to:null,hop:false};const q=spot();
+        C.toy={kind:'laser',x:q.x,y:q.y,x0:q.x,y0:q.y,tx:q.x,ty:q.y,mt:t-9,t0:t,off:null};}
+      const T=C.toy,m=smooth(clamp((t-T.mt)/.14,0,1)),b=t-S.ph0;
+      T.x=lerp(T.x0,T.tx,m);T.y=lerp(T.y0,T.ty,m);
+      const dx=T.x-S.px,look=T.off===null?clamp(dx/(80*k),-1,1):0;
+      P.t1+=Math.sin(t*7)*.22;P.t2+=Math.sin(t*7-1)*.3;          // the tail gives it away
+      if(S.st==='watch'){
+        const wig=smooth(clamp((b-.5)/.2,0,1));
+        catFace(C,t,dx);P.eyes='wide';P.head+=look*.16;P.rot+=look*.1+Math.sin(t*26)*.07*wig;
+        P.aL=lerp(P.aL,1.15,.6+.4*wig);P.aR=lerp(P.aR,.5,.5*wig);P.lL=lerp(P.lL,-.35,wig);P.lR=lerp(P.lR,-.55,wig);
+        if(b>=(S.n?.95:1.25)){S.st='pounce';S.ph0=t;S.hop=false;S.from={x:S.px,y:S.py};const dir=T.x>=S.px?1:-1;C.fx=-dir;C.flipT=t;S.to=catClamp({x:T.x-dir*27*k,y:T.y+9*k});}
+      }else if(S.st==='pounce'){
+        const u=clamp(b/.5,0,1),e=easeO(u),dir=S.to.x>=S.from.x?1:-1,mv=Math.sin(Math.PI*Math.min(1,u*1.15));
+        S.px=lerp(S.from.x,S.to.x,e);S.py=lerp(S.from.y,S.to.y,e)-Math.sin(Math.PI*u)*12*k;
+        P.eyes='wide';P.rot+=dir*.42*mv;P.aL=2.05;P.aR=1.5;P.lL=lerp(P.lL,-.6,mv);P.lR=lerp(P.lR,-.85,mv);P.jet=u<.6?1:0;
+        if(u>.6&&!S.hop){S.hop=true;                              // the dot hops away just before the paws land (the last time, it goes out)
+          if(S.n<3){const q=spot();T.x0=T.x;T.y0=T.y;T.tx=q.x;T.ty=q.y;T.mt=t;}else T.off=t;}
+        if(u>=1){S.st='land';S.ph0=t;S.n++;}
+      }else if(S.st==='land'){                                  // paws down on nothing: a blink
+        const u=clamp(b/.45,0,1);P.aL=lerp(1.6,P.aL,u);P.aR=lerp(.9,P.aR,u);P.eyes=b<.22?'blink':'wide';P.head+=look*.12*u;
+        if(u>=1){S.st=S.n>=4?'lost':'watch';S.ph0=t;}
+      }else{                                                    // the dot is gone: it looks left, looks right, shrugs — and goes
+        const sh=smooth(clamp((b-.9)/.3,0,1))*smooth(clamp((1.9-b)/.3,0,1));
+        P.head+=Math.sin(b*4.4)*.2*(1-sh);P.aL=lerp(P.aL,1.35,sh);P.aR=lerp(P.aR,-1.35,sh);P.eyes=sh>.5?'blink':'open';
+        if(b>=1.95)catGo(t);
+      }
+      P.x=S.px;P.y=S.py;
+    },
+  };
+  function drawCat(t,dt){
+    const C=CAT;
+    if(C.state==='away'){
+      if(stopped)return;
+      if(C.next===null){C.next=t+rnd(20,32);return;}          // (counted from the first frame, not from the layout: the scene can take a while to load)
+      if(t<C.next)return;
+      if(C.due===null)C.due=t;
+      if(SHIP.state!=='away'&&t-C.due<40){C.next=t+2;return;}   // the starship is busy: wait for it to go — but not for ever
+      startCat(t);
+    }
+    // a tap stops what it is doing for as long as it spins and says its "meow": its own clock (the act, the flight, the toys) stands still,
+    // so it stays under the finger — and under its two bubbles. (Not for ever: 8 s a visit, then it plays on through the taps.)
+    const hold=C.state==='act'&&C.meowT!==null&&C.lag<8;if(hold)C.lag+=dt;
+    const tc=t-C.lag,dc=hold?0:dt;
+    const k=C.k,S=CATSPR,a=tc-C.t0,ox=C.x,oy=C.y;
+    // the pose it would have just floating: a slow sway, arms a little out, legs paddling, the tail swishing
+    const P={x:C.x,y:C.y,rot:Math.sin(t*.6+C.ph)*.1,aL:.55+Math.sin(t*1.3+C.ph)*.14,aR:-.55-Math.sin(t*1.3+C.ph+1.2)*.14,
+      lL:.16+Math.sin(t*1.7+C.ph)*.15,lR:-.16-Math.sin(t*1.7+C.ph+1.9)*.15,head:Math.sin(t*.9+C.ph)*.06,
+      t1:.3+Math.sin(t*2.3+C.ph)*.28,t2:-.2+Math.sin(t*2.3+C.ph-1.1)*.45,eyes:'open',jet:0};
+    if(C.state==='act'){CAT_DO[C.act](C,P,tc,dc,a);P.x=clamp(P.x,C.zone.x0-14*k,C.zone.x1+14*k);}   // (whatever it is after, it stays beside its zone: never in under the game)
+    else{                                                      // jetting in (slowing to a stop at its spot) or off (speeding away), on a gentle arc: leaning into it, one paw out in front, legs and tail trailing
+      const inn=C.state==='in',u=Math.min(1,a/C.dur),e=inn?easeO(u):u*u,f=C.from,g=C.to,dx=g.x-f.x,dy=g.y-f.y,l=Math.hypot(dx,dy)||1,b=Math.sin(Math.PI*u)*C.arc;
+      const go=inn?1-smooth(u):smooth(Math.min(1,u*2.2)),dir=dx>=0?1:-1;
+      P.x=f.x+dx*e-dy/l*b;P.y=f.y+dy*e+dx/l*b;
+      P.rot+=dir*.5*go;P.aL=lerp(P.aL,2.6,go);P.aR=lerp(P.aR,-.25,go);P.lL=lerp(P.lL,-.5,go);P.lR=lerp(P.lR,-.75,go);P.t1-=.3*go;P.jet=go>.12?1:0;
+      const T=C.toy;
+      if(T&&T.kind==='yarn'){P.aL=-.4;P.aR=.4;P.eyes='happy';T.held=true;T.x=P.x;T.y=P.y+8*k;}   // it carries the wool off in a hug
+      else if(!inn&&u<.55){const w=smooth(clamp(u/.1,0,1))*smooth(clamp((.55-u)/.12,0,1));P.aR=lerp(P.aR,-2.5-Math.sin(t*9.5)*.36,w);}   // a goodbye wave
+      if(u>=1){
+        if(inn){C.state='act';C.t0=tc;C.S={};}
+        else{C.state='away';C.next=t+rnd(50,85);C.due=null;C.x=C.y=C.hx=C.hy=-999;C.toy=null;C.hearts.length=0;C.puffs.length=0;C.spinT=C.meowT=null;return;}
+      }
+    }
+    const x=P.x,y=P.y,vx=x-ox,vy=y-oy,vl=Math.hypot(vx,vy);
+    C.x=x;C.y=y;C.hx=x;C.hy=y-12*k;
+    // a tap: a happy spin, limbs flung out
+    if(C.spinT!==null){const p=(t-C.spinT)/1.2;if(p>=1)C.spinT=null;else{const st=Math.sin(Math.PI*p);P.rot+=C.spinDir*TAU*smooth(p);P.eyes='happy';
+      P.aL=lerp(P.aL,2,st);P.aR=lerp(P.aR,-2,st);P.lL=lerp(P.lL,.65,st);P.lR=lerp(P.lR,-.65,st);}}
+    // it blinks
+    if(P.eyes==='open'&&t>=C.blinkAt){if(t>C.blinkAt+.13)C.blinkAt=t+rnd(2.2,4.4);else P.eyes='blink';}
+    C.eyes=P.eyes;
+    // the joints ease to where the act wants them (soft, never a snap)
+    if(!C.pose)C.pose={aL:P.aL,aR:P.aR,lL:P.lL,lR:P.lR,head:P.head,t1:P.t1,t2:P.t2};
+    const J=C.pose,q=1-Math.exp(-dt*16);for(const n in J)J[n]+=(P[n]-J[n])*q;
+    // the jet pack: warm puffs left behind as it flies
+    if(P.jet&&vl>.05&&vl<60&&t-C.lastPuff>.08){C.lastPuff=t;const ux=vx/vl,uy=vy/vl,sp=(30+Math.random()*18)*k;
+      C.puffs.push({x:x-ux*20*k,y:y-uy*20*k+8*k,vx:-ux*sp+(Math.random()-.5)*16*k,vy:-uy*sp+(Math.random()-.5)*16*k,t0:t});if(C.puffs.length>8)C.puffs.shift();}
+    const few=lite();
+    for(let i=C.puffs.length-1;i>=0;i--){const p=C.puffs[i],u=(t-p.t0)/.75;if(u>=1){C.puffs.splice(i,1);continue;}
+      p.x+=p.vx*dt;p.y+=p.vy*dt;glow('255,190,140',p.x,p.y,(6+15*u)*k,.75*(1-u));if(!few)glow('255,246,226',p.x,p.y,(3+3*u)*k,.9*(1-u)*(1-u));}
+    const T=C.toy;
+    // the wool's loose thread: where the ball has been
+    if(T&&T.kind==='yarn'){
+      if(tc-T.lastTr>.045){T.lastTr=tc;T.tr.unshift(T.x,T.y);if(T.tr.length>20)T.tr.length=20;}
+      if(!few&&!T.held&&T.tr.length>=4){ctx.strokeStyle='rgba(255,150,198,.8)';ctx.lineWidth=Math.max(1,1.5*k);ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(T.x,T.y);
+        for(let i=0;i<T.tr.length;i+=2)ctx.lineTo(T.tr[i]+Math.sin(t*5+i)*i*.12*k,T.tr[i+1]+i*.5*k);ctx.stroke();}
+    }
+    // THE CAT — in its own frame (fx: it faces the way it goes), part by part
+    const cs=Math.cos(P.rot)*k*DPR2,sn=Math.sin(P.rot)*k*DPR2,fx=C.fx;
+    const base=()=>ctx.setTransform(cs*fx,sn*fx,-sn,cs,DPR2*x,DPR2*y);
+    const put=(p,px,py,an,mir)=>{base();ctx.translate(px,py);if(an)ctx.rotate(an);if(mir)ctx.scale(-1,1);ctx.drawImage(p.c,-p.ox,-p.oy,p.w,p.h);};
+    put(S.tailA,10,17,J.t1);ctx.translate(19,-1.5);ctx.rotate(J.t2);ctx.drawImage(S.tailB.c,-S.tailB.ox,-S.tailB.oy,S.tailB.w,S.tailB.h);
+    put(S.leg,-8.5,19,J.lL,1);put(S.leg,8.5,19,J.lR);
+    put(S.torso,0,0,0);
+    const toyAt=(spr,tx,ty,rot,z,al)=>{const c=Math.cos(rot)*z*k*DPR2,s=Math.sin(rot)*z*k*DPR2;ctx.globalAlpha=al;ctx.setTransform(c,s,-s,c,DPR2*tx,DPR2*ty);ctx.drawImage(spr.c,-spr.ox,-spr.oy,spr.w,spr.h);ctx.globalAlpha=1;};
+    put(S.head[P.eyes]||S.head.open,0,-10,J.head);
+    ctx.globalAlpha=(t*1.1+C.ph)%1<.22?1:.25;ctx.drawImage(glowSpr('255,150,110').c,27.5-6,-54.5-6,12,12);ctx.globalAlpha=1;   // the lamp on its aerial blinks
+    put(S.arm,-15.5,-7,J.aL);put(S.arm,15.5,-7,J.aR);                                           // (the arms last: a raised paw waves in front of the glass)
+    if(T&&T.kind==='yarn'&&T.held){const z=Math.min(1,.3+(tc-T.t0)/.25);base();ctx.translate(0,8);ctx.rotate(T.rot);ctx.scale(z,z);ctx.drawImage(S.yarn.c,-S.yarn.ox,-S.yarn.oy,S.yarn.w,S.yarn.h);}   // hugged: the ball rides the cat, a paw on either side of it
+    // its toys, in front of it
+    if(T){
+      if(T.kind==='yarn'){if(!T.held)toyAt(S.yarn,T.x,T.y,T.rot,1,1);}
+      else if(T.kind==='fish'){for(const f of T.F){const u=(tc-f.t0)/.3;if(u<=0)continue;
+        const z=f.got===null?Math.min(1,u)*(1+.25*Math.sin(Math.min(1,u)*Math.PI)):1-(tc-f.got)/.2;if(z<=0)continue;
+        toyAt(S.fish,f.x,f.y+Math.sin(t*2+f.ph)*3*k*(f.got===null?1:0),Math.sin(t*3+f.ph)*.22,z*1.2,1);}}
+      else if(T.kind==='laser'){const al=T.off===null?Math.min(1,(tc-T.t0)/.2):1-(tc-T.off)/.25;
+        if(al>0){ctx.setTransform(DPR2,0,0,DPR2,0,0);const z=k*(1+.16*Math.sin(t*31));glow('255,60,84',T.x,T.y,15*z,al);glow('255,60,84',T.x,T.y,7*z,al);glow('255,236,236',T.x,T.y,3.4*z,al);}}
+    }
+    ctx.setTransform(DPR2,0,0,DPR2,0,0);
+    // hearts (a tap, a snack, the wool caught) and the "meow" bubble beside its helmet
+    for(let i=C.hearts.length-1;i>=0;i--){const h=C.hearts[i],u=(t-h.t0)/h.life;if(u<0)continue;if(u>=1){C.hearts.splice(i,1);continue;}
+      h.x+=(h.vx+Math.sin(t*4+h.ph)*14*k)*dt;h.y+=h.vy*dt;toyAt(S.heart,h.x,h.y,Math.sin(t*3+h.ph)*.25,h.z*Math.min(1,u*6)*1.25,u>.6?(1-u)/.4:1);}
+    if(C.meowT!==null){const u=(t-C.meowT)/1.7;if(u>=1)C.meowT=null;else{const m=catMeowSpr(),side=x<W*.5?1:-1,z=Math.min(1,u*9)*(1+.12*Math.sin(Math.min(1,u*5)*Math.PI));
+      toyAt(m,clamp(x+side*26*k,34*k,W-34*k),Math.max(22*k,y-80*k),side*.06,z*1.05,u>.8?(1-u)/.2:1);}}   // (over its helmet; the fact bubble opens above that)
+    ctx.setTransform(DPR2,0,0,DPR2,0,0);
+  }
+
   // ── what a tap can reach, small things first. Each target carries its Hebrew name + fact.
   const FACT_SHIP=['חֲלָלִית','חֲלָלִיּוֹת אֲמִתִּיּוֹת כְּבָר נָחֲתוּ עַל הַיָּרֵחַ, עַל מַאְדִּים וַאֲפִלּוּ עַל שָׁבִיט — הֵן מְאַטּוֹת בְּעֶזְרַת מְנוֹעִים וְיוֹרְדוֹת לְאַט עַל רַגְלַיִם!'];
   const FACT_ASTRO=['אַסְטְרוֹנָאוּטִית','בֶּחָלָל אֵין אֲוִיר וְאֵין כְּבִידָה שֶׁמּוֹשֶׁכֶת לְמַטָּה — לָכֵן הָאַסְטְרוֹנָאוּטִית מְרַחֶפֶת, וַחֲלִיפַת הֶחָלָל שׁוֹמֶרֶת עָלֶיהָ.'];
+  const FACT_CAT=['חָתוּל אַסְטְרוֹנָאוּט','בִּשְׁנַת 1963 טָסָה לֶחָלָל חֲתוּלָה אֲמִתִּית בְּשֵׁם פֶלִיסֶט — הַחֲתוּלָה הָרִאשׁוֹנָה בֶּחָלָל. הִיא חָזְרָה בְּשָׁלוֹם לְכַדּוּר הָאָרֶץ!'];
   const earthOn=()=>EARTH.mv.state!=='wait',saturnOn=()=>PLANET.mv.state!=='wait';
   function hitTargets(){
     const T=[],add=(x,y,r,f,kind,o)=>T.push({x,y,r,name:f[0],fact:f[1],kind,o});
+    if(CAT.state!=='away')add(CAT.hx,CAT.hy,44*CAT.k,FACT_CAT,'cat');   // (drawn over everything else, so a tap reaches it first)
     if(earthOn()){
       ORBITERS.forEach((o,i)=>{const q=orbiterPos(o);add(q.x,q.y,EARTH.r*(i?.7:.8),i?FACT.sat:FACT.moon,'orbiter',o);T[T.length-1].behind=q.behind;});
     }
@@ -2494,15 +2899,17 @@ window.BACKGROUNDS.space4={
       else if(tg.kind==='cons')tg.o.litT=lastT;
       else if(tg.kind==='ship'){if(SHIP.state==='landed'){if(SHIP.hopT===null)SHIP.hopT=lastT;}else if(SHIP.rollT===null)SHIP.rollT=lastT;burst(tg.x,tg.y,12,110);}
       else if(tg.kind==='astro'){if(ASTRO.spinT===null)ASTRO.spinT=lastT;burst(tg.x,tg.y,10,90);}
+      else if(tg.kind==='cat'){catTap(lastT);burst(tg.x,tg.y,10,90);}
       else if(tg.kind==='sun'){if(flareT===null)sunFlare(lastT);}
       factEl.innerHTML=`<b style="color:#FFD27D">${tg.name}</b><br>${tg.fact}`;
       factEl.style.opacity='1';
-      const fw=290,fh=96;
+      const fw=290,fh=tg.kind==='cat'?Math.max(96,factEl.offsetHeight):96;   // (the cat: the bubble's real height, so it clears the "meow" bubble over its helmet)
       let ax=tg.x,ay=tg.y,effR;
       if(tg.kind==='orbiter'){ax=EARTH.x;ay=EARTH.y;effR=EARTH.r*3.1;}
       else if(tg.kind==='bh')effR=BH.r*2.4;
       else if(tg.kind==='galaxy')effR=tg.r*0.7;
       else if(tg.kind==='planet')effR=tg.r*0.45;
+      else if(tg.kind==='cat')effR=tg.r+38*CAT.k;
       else effR=Math.min(tg.r,140);
       let top=ay-effR-fh-12;
       if(top<8)top=ay+effR+12;
@@ -2564,6 +2971,7 @@ window.BACKGROUNDS.space4={
     drawRock(t);
     drawSparks(t,dt);
     drawSun(t);                           // (the vignette lives in the GL composite)
+    drawCat(t,dt);                        // the astronaut cat, when it is visiting — in front of everything, the Sun's corona too (it plays low in the frame)
     perf.ms2d+=((performance.now()-c0)-perf.ms2d)*.06;perf.frames++;
     // the first frame is on screen → let the loader drop its "loading" veil
     if(!firstPainted){firstPainted=true;
@@ -2604,6 +3012,20 @@ window.BACKGROUNDS.space4={
     // test hooks: she floats away now / she floats back now (only if the Earth is home) — each returns whether she went
     astroLeave(){if(ASTRO.state==='here'||ASTRO.state==='in'){astroGo(lastT,'out');return true;}return false;},
     astroCome(){if(ASTRO.state==='away'&&earthHome(lastT,.55)){astroGo(lastT,'in');return true;}return false;},
+    // the astronaut cat: state 'away' (between visits) · 'in' (jetting in) · 'act' (doing its thing: act = wave · yarn · fish · laser) · 'out' (jetting off);
+    // x, y = its middle (where a tap reaches it) · eyes = the face it shows (open · blink · happy · wide) · face = +1 when it faces left ·
+    // toy = what it plays with (yarn: held = in its paws · fish: left = snacks not yet pocketed · laser: on) · zone = the patch of bare sky it plays in ·
+    // hole = how far it is from the hole, in hole radii · nextIn = seconds until it comes ('away') · acts = the four acts
+    cat:()=>{const C=CAT,T=C.toy,on=C.state!=='away';return{state:C.state,act:on?C.act:null,on,x:C.hx,y:C.hy,k:C.k,face:C.fx,eyes:C.eyes,visits:C.visits,taps:C.taps,
+      spinning:C.spinT!==null,meow:C.meowT!==null,hearts:C.hearts.length,puffs:C.puffs.length,sprites:!!CATSPR,
+      toy:!T?null:T.kind==='fish'?{kind:'fish',left:T.F.filter(f=>f.got===null).length}:T.kind==='yarn'?{kind:'yarn',x:T.x,y:T.y,held:T.held}:{kind:'laser',x:T.x,y:T.y,on:T.off===null},
+      zone:on&&C.zone?{x0:C.zone.x0,x1:C.zone.x1,y0:C.zone.y0,y1:C.zone.y1}:null,hole:on?Math.hypot(C.x-BH.x,C.y-BH.y)/BH.r:null,
+      nextIn:C.state==='away'&&C.next!==null?C.next-lastT:null,acts:CAT_ACTS.slice()};},
+    // test hooks: a visit now (act: 'wave' | 'yarn' | 'fish' | 'laser'; none → the next out of its bag) → the act, or false if it is already here ·
+    // it leaves now → whether it went · its next visit comes by itself in `sec` seconds (through the scheduler, so it still waits for the starship)
+    catVisit(act){return CAT.state==='away'?startCat(lastT,act):false;},
+    catLeave(){if(CAT.state==='in'||CAT.state==='act'){catGo(lastT-CAT.lag);return true;}return false;},
+    catSoon(sec){if(CAT.state!=='away')return false;CAT.next=lastT+(sec||0);CAT.due=null;return true;},
     comets:()=>COMETS.filter(c=>c.delay<=0).map(c=>XY(c.x,c.y)),
     nova:()=>nova?{x:nova.x,y:nova.y}:null,
     rock:()=>!!ROCK,tidal:()=>TIDAL.length,

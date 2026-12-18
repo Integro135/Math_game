@@ -22,9 +22,16 @@ window.EXERCISES.types.coin_mul=(()=>{
   // A session shows ONE problem of EACH coin value (₪2, ₪5, ₪10), each with a
   // random target from its range — so she meets ×2, ×5 AND ×10 every time. The
   // coin value rides in `b` (read by core.js as num2 and by mount as the coin).
-  function makePool(){
+  function makePool(hard){
     const sh=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
     const pick=a=>a[(Math.random()*a.length)|0];
+    // אַלּוּפָה 2 (mulc2): the upper end of every range and a little past it — always
+    // 6..12 coins, so the count can't be read off at a glance
+    if(hard)return sh([
+      {t:TCM,a:pick([14,16,18,20,22,24]),       b:2},   // 7..12 coins of ₪2
+      {t:TCM,a:pick([30,35,40,45,50,55,60]),    b:5},   // 6..12 coins of ₪5
+      {t:TCM,a:pick([60,70,80,90,100]),         b:10},  // 6..10 coins of ₪10
+    ]);
     const out=[
       {t:TCM,a:pick([4,6,8,10,12,14,16,18,20]), b:2},   // 2..10 coins of ₪2 (up to 20)
       {t:TCM,a:pick([10,15,20,25,30,35]),       b:5},   // 2..7 coins of ₪5
@@ -196,9 +203,9 @@ window.EXERCISES.types.coin_mul=(()=>{
 
   return{
     t:TCM,
-    modes:['sup','mulc'],   // Superman + אַלּוּפָה (basic multiplication)
+    modes:['sup','mulc','mulc2'],   // Superman + אַלּוּפָה (basic multiplication) + אַלּוּפָה 2 (more coins)
     aidsReveal:'always',   // no number-line aid — the tray is the manipulative
-    make(mode){return (mode==='sup'||mode==='mulc')?makePool():[];},
+    make(mode){return (mode==='sup'||mode==='mulc')?makePool():mode==='mulc2'?makePool(true):[];},
     mount,
   };
 })();

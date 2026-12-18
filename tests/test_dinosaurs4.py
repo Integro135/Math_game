@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-DINO = Path(r"c:\Code\subtraction_game\backgrounds\dinosaurs4.html").as_uri()
+DINO = (Path(__file__).resolve().parent.parent / "backgrounds" / "dinosaurs4.html").as_uri()
 KINDS = ["trex", "raptor", "bronto", "para", "stego", "trike"]
 PLAIN_Y = 722        # the cast's lanes start below this (design units)
 

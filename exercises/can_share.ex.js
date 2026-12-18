@@ -28,14 +28,20 @@ window.EXERCISES.types.can_share=(()=>{
     {e:'🌸',name:'פְּרָחִים'},
     {e:'⭐',name:'כּוֹכָבִים'},
   ];
-  const KIDS=['👧🏻','👧🏽','👧🏼'];
+  const KIDS=['👧🏻','👧🏽','👧🏼','👧🏾'];
 
   // 2 friends: totals 5..14; 3 friends: 6..14 — split into the ones that divide and the ones that don't
   const YES=[],NO=[];
   for(let n=5;n<=14;n++)(n%2?NO:YES).push({n,k:2});
   for(let n=6;n<=14;n++)(n%3?NO:YES).push({n,k:3});
-  function makePool(cnt){
-    const ys=sh(YES.slice()),ns=sh(NO.slice()),its=sh(ITEMS.slice()),out=[];
+  // אַלּוּפָה 2 (mulc2, `hard`): bigger totals 13..21 and a FOURTH friend —
+  // 2 friends: 13..20, 3 friends: 13..21, 4 friends: 13..20
+  const YES2=[],NO2=[];
+  for(let n=13;n<=20;n++)(n%2?NO2:YES2).push({n,k:2});
+  for(let n=13;n<=21;n++)(n%3?NO2:YES2).push({n,k:3});
+  for(let n=13;n<=20;n++)(n%4?NO2:YES2).push({n,k:4});
+  function makePool(cnt,hard){
+    const ys=sh((hard?YES2:YES).slice()),ns=sh((hard?NO2:NO).slice()),its=sh(ITEMS.slice()),out=[];
     const yesFirst=Math.random()<0.5;
     for(let i=0;i<cnt;i++){const s=((i%2===0)===yesFirst?ys:ns).pop();const it=its[i%its.length];
       out.push({t:TCN,n:s.n,k:s.k,a:s.n%s.k?2:1,item:it.e,itemName:it.name});}
@@ -92,7 +98,7 @@ window.EXERCISES.types.can_share=(()=>{
     const hint=msg=>{const h=document.getElementById('hint');if(h)h.textContent=msg;};
     let pick=0, done=false, shown=false;
     const its=c=>new Array(c).fill('<span class="cn-it">'+item+'</span>').join('');
-    const kWord=k===2?'שְׁתֵּי':'שָׁלוֹשׁ';
+    const kWord=k===2?'שְׁתֵּי':k===4?'אַרְבַּע':'שָׁלוֹשׁ';
 
     root.innerHTML=
       '<div class="cn-root" id="cn-root-'+uid+'">'+
@@ -146,9 +152,9 @@ window.EXERCISES.types.can_share=(()=>{
 
   return{
     t:TCN,
-    modes:['cansh','mx','mulc'],
+    modes:['cansh','mx','mulc','mulc2'],
     aidsReveal:'always',            // no host aid — the dealt picture is shown with the verdict
-    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='cansh'?makePool(8):[];},
+    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='mulc2'?makePool(2,true):mode==='cansh'?makePool(8):[];},
     mount,
   };
 })();

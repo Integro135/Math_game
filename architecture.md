@@ -268,7 +268,7 @@ standalone dev harness). Integration = add the file name to the
 const DIFFICULTY_GROUPS=[
   {id:'easy',  label:'קַל',      modes:[{id:0,label:'1+1 🌱'},{id:5,label:'עַד 5'},{id:10,label:'עַד 10'},{id:20,label:'עַד 20'}]},
   {id:'medium',label:'בֵּינוֹנִי', modes:[{id:'br',label:'גָּשֵׁר 10 🌈'},{id:'mx',label:'מַלְכָּה 👸'},{id:'sup',label:'סוּפֶּרְמֶן 🦸'}]},
-  {id:'hard',  label:'קָשֶׁה',     modes:[{id:'mulc',label:'אַלּוּפָה 🏆'}]},   // multiplication (factors ≤4): product first, chain-on-mistake + 🔁 switch
+  {id:'hard',  label:'קָשֶׁה',     modes:[{id:'mulc',label:'אַלּוּפָה 🏆'},{id:'mulc2',label:'אַלּוּפָה 2 🥇'}]},   // multiplication (factors ≤4): product first, chain-on-mistake + 🔁 switch; mulc2 = the same deck, one step harder
 ];
 ```
 
@@ -449,6 +449,15 @@ Current recipes:
   shop: she HAS ₪budget, each ice cream costs ₪2/₪5/₪10 — how many can she buy;
   division as "how many groups fit"). `coins.ex.js` is loaded in `mulc`
   too so the coin family gets the real coin art (`tcCoinSVG`). `modePts('mulc')=20`.
+- **אַלּוּפָה 2 (`mulc2`, also קָשֶׁה)** — the SAME branch of `makePool` (`m==='mulc'||m==='mulc2'`),
+  so the deck shape is identical (15 cards, × at slot 0, reading at 4/8/12, two logic
+  cards); each module's `make('mulc2')` deals harder numbers — two-digit `__+__+__`
+  targets, × word problems, sides 4..9 in the perimeter, un-vowelled `word_match` …
+  (full table: `exercises/README.md`, "אַלּוּפָה 2"). Reading and logic cards are the
+  אַלּוּפָה ones on purpose. Its type rotation has its own cursor (`typeCursor_mulc2`);
+  `modePts('mulc2')=25`, prize goal 800 ×2. A TWP card may now carry `op:'mul'`
+  (core `_cor` and the report row handle ×), and a TMU card may carry `k` — the
+  number of skip-count hops on its line (default 5).
 
 **Staged (horizontal-first, graded) column subtraction.** In Superman and
 אַלּוּפָה any TCS problem tagged `staged` is mounted by `mountStaged`: the fact is

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-SAV = Path(r"c:\Code\subtraction_game\backgrounds\savanna2.html").as_uri()
+SAV = (Path(__file__).resolve().parent.parent / "backgrounds" / "savanna2.html").as_uri()
 PLAIN_Y = 722        # the foot of Pride Rock in design units: the pride stands above it, the herds below
 KINDS = {"zebra": "ZebraRig", "ostrich": "OstrichRig", "elephant": "ElephantRig",
          "cheetah": "CheetahRig", "giraffe": "GiraffeRig", "lioness": "LionessRig"}

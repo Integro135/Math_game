@@ -36,9 +36,12 @@ window.EXERCISES.types.plates=(()=>{
 
   // one problem per (g,s) pair — plates 2..4 × per-plate 2..4, but only
   // products ≤ 10 (the first multiplication facts): 6 pairs
-  function makePool(n){
+  // אַלּוּפָה 2 (mulc2, `hard`): plates 3..5 × per-plate 3..5 with a product of
+  // 12..20 — 3×4, 4×4, 3×5, 4×5 and their turn-arounds (7 pairs)
+  function makePool(n,hard){
     const pairs=[];
-    for(let g=2;g<=4;g++)for(let s=2;s<=4;s++)if(g*s<=10)pairs.push([g,s]);
+    if(hard){for(let g=3;g<=5;g++)for(let s=3;s<=5;s++)if(g*s>=12&&g*s<=20)pairs.push([g,s]);}
+    else for(let g=2;g<=4;g++)for(let s=2;s<=4;s++)if(g*s<=10)pairs.push([g,s]);
     const its=sh(ITEMS.slice());
     return sh(pairs).slice(0,n).map(([g,s],i)=>{
       const it=its[i%its.length];
@@ -191,10 +194,10 @@ window.EXERCISES.types.plates=(()=>{
 
   return{
     t:TPL,
-    modes:['plt','mulc'],
+    modes:['plt','mulc','mulc2'],
     aidsReveal:'always',            // no HOST aid (no number line); the module drives
                                     // its own picture reveal on a mistake (try-first)
-    make(mode){return mode==='mulc'?makePool(3):mode==='plt'?makePool(6):[];},
+    make(mode){return mode==='mulc'?makePool(3):mode==='mulc2'?makePool(3,true):mode==='plt'?makePool(6):[];},
     mount,
   };
 })();

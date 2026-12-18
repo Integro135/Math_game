@@ -720,7 +720,7 @@ def _enter_compare_sub(page, a, b, side, op, k, base):
 
 
 class TestCompare:
-    @pytest.mark.parametrize("theme", ["girls", "savanna", "galaxy", "dinosaurs", "reef", "dubai", "frozen", "maldives", "autumn"])
+    @pytest.mark.parametrize("theme", ["girls", "savanna", "galaxy", "dinosaurs", "reef", "dubai", "frozen", "maldives", "autumn", "petpark"])
     def test_sign_meaning_tip_sits_right_under_the_sign(self, page, theme):
         """Hovering a < > = sign shows its meaning DIRECTLY under that sign on every
         skin. Regression: the tip lived inside the card, and a skin whose card has a

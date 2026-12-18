@@ -5,7 +5,7 @@ lights while a client is being cleaned. Runs on the standalone reef4.html."""
 from pathlib import Path
 from helpers import TIMEOUT
 
-REEF = Path(r"c:\Code\subtraction_game\backgrounds\reef4.html").as_uri()
+REEF = (Path(__file__).resolve().parent.parent / "backgrounds" / "reef4.html").as_uri()
 
 
 def _open(page):

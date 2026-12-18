@@ -24,9 +24,13 @@ window.EXERCISES.types.triple_sum=(()=>{
   // e.g. 13 = 4+4+5, 14 = 4+5+5). Targets are DISTINCT across a pool so the same
   // total doesn't repeat.
   const TARGETS=[6,7,8,9,10,11,12,13,14];
-  function makePool(n){
+  // אַלּוּפָה 2 (mulc2): the target is always a real TWO-DIGIT number, 15..27 — three
+  // one-digit addends can still make every one of them (27 = 9+9+9), and with no 10
+  // allowed the child has to split across the tens (21 = 8+7+6, 25 = 9+9+7)
+  const TARGETS_HARD=[15,16,17,18,19,20,21,22,23,24,25,26,27];
+  function makePool(n,hard){
     n=n||3;
-    const bag=TARGETS.slice();
+    const bag=(hard?TARGETS_HARD:TARGETS).slice();
     for(let i=bag.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[bag[i],bag[j]]=[bag[j],bag[i]];}
     const out=[];for(let i=0;i<n;i++)out.push({t:TTS,a:bag[i%bag.length]});
     return out;
@@ -147,11 +151,12 @@ window.EXERCISES.types.triple_sum=(()=>{
 
   return{
     t:TTS,
-    modes:['trip','mx','sup','mulc'],
+    modes:['trip','mx','sup','mulc','mulc2'],
     aidsReveal:'always',            // abstract number-bonds task — no number-line aid
     make(mode){
       return mode==='trip'?makePool(6)
             :mode==='mulc'?makePool(3)
+            :mode==='mulc2'?makePool(3,true)   // אַלּוּפָה 2: two-digit targets 15..27
             :mode==='sup'?makePool(2)
             :mode==='mx'?makePool(1):[];   // Queen weaves just one (saturated pool)
     },

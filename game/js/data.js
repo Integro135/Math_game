@@ -66,6 +66,12 @@ const EXERCISE_INDEX=[
   {file:'mult_unknown',modes:['mulu','mulc']},   // כֶּפֶל בְּנֶעְלָם — 3 × □ = 9, find the hidden factor; the SKIP-COUNTING number line (jumps of a) is shown from the START. Mixed into אַלּוּפָה. 'mulu' is an INTERNAL handle only.
   {file:'num_range', modes:['rng','mx','mulc','br','b20']},   // 🎯 אֵילוּ מִסְפָּרִים בֵּין 65 לְ-75? — tap every number strictly BETWEEN two bounds (10 apart), ✓ submits; a mistake opens a number line with the range as a gold band. One card in EVERY Queen game (on top: 18) and EVERY אַלּוּפָה game (inside the 15). 'rng' is an INTERNAL handle only.
 ];
+/* אַלּוּפָה 2 ('mulc2') — the HARDER twin of אַלּוּפָה: the same exercise types (so it
+   loads exactly the files 'mulc' loads), each one a step up — every module's
+   make('mulc2') returns its harder cards (bigger numbers, multiplication word
+   problems, un-vowelled words in word_match …). Derived here so a type added to
+   אַלּוּפָה joins אַלּוּפָה 2 automatically. */
+EXERCISE_INDEX.forEach(e=>{if(e.modes.includes('mulc')&&!e.modes.includes('mulc2'))e.modes.push('mulc2');});
 /* exercise types that bring their own interactive UI (mount/cleanup) */
 const EXERCISE_OF_TYPE={[TDL]:'deal',[TPK]:'pack',[TFR]:'fair',[TCN]:'can_share',[TPW]:'part_whole',[TBE]:'balance',[TSB]:'balance',[TCA]:'column_add',[TCS]:'column_sub',[TCM]:'coin_mul',[TBC]:'bagel_cost',[TPG]:'polygon',[TMC]:'mult_chain',[TMK]:'mult_champ',[TPP]:'perimeter',[TCP]:'compare',[TWP]:'word_prob',[TTS]:'triple_sum',[THF]:'half',[TPL]:'plates',[TIC]:'ice_cream',[TMU]:'mult_unknown',[TWC]:'word_chain',[TSQ]:'story_quiz',[TCZ]:'cloze',[TTF]:'true_false',[TWM]:'word_match',[TSO]:'sent_order',[TRH]:'rhyme',[TLG]:'logic',[TRG]:'num_range'};
 
@@ -90,6 +96,7 @@ const DIFFICULTY_GROUPS=[
   ]},
   {id:'hard',label:'קָשֶׁה',modes:[
     {id:'mulc',label:'אַלּוּפָה 🏆'},
+    {id:'mulc2',label:'אַלּוּפָה 2 🥇'},   // the same champion deck, every exercise a step harder
   ]},
 ];
 /* NOTE: the 🎁 prize badge is NOT part of the label — it is appended at render

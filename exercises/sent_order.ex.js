@@ -252,9 +252,9 @@ window.EXERCISES.types.sent_order=(()=>{
 
   return{
     t:TSO,
-    modes:['so','sup','mulc'],   // 'so' = internal tester handle
+    modes:['so','sup','mulc','mulc2'],   // 'so' = internal tester handle
     aidsReveal:'always',
-    make(mode){return mode==='so'?makePool('so'):(mode==='sup'||mode==='mulc')?makePool(mode):[];},
+    make(mode){return mode==='so'?makePool('so'):(mode==='sup'||mode==='mulc'||mode==='mulc2')?makePool(mode):[];},
     _resetRotation(){_q=null;_last=-1;},   // test hook
     mount,
   };

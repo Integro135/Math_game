@@ -55,11 +55,26 @@ window.EXERCISES.types.compare=(()=>{
     if(base<1){sub={op:'-',k:sub.k};base=(side==='a'?a:b)+sub.k;}  // keep display valid (never on level 0)
     return{t:TCP,a,b,sub:{side,op:sub.op,k:sub.k,base}};
   }
+  // אַלּוּפָה 2 (mulc2): the two values are CLOSE (0..5 apart) and the sub-exercise
+  // is a real calculation — add OR subtract 2..9 on one side — so the sign can't be
+  // read off the tens digit: 47 ‹›= 52−8, 63+5 ‹›= 68. Values 10..90 keep the
+  // displayed base a 1..99 number.
+  function makeOneHard(force){
+    const a=ri(15,85);
+    let b=a;
+    if(force!=='eq'){const d=ri(1,5);b=force==='lt'?a+d:force==='gt'?a-d:(Math.random()<0.5?a+d:a-d);}
+    const side=Math.random()<0.5?'a':'b', val=side==='a'?a:b;
+    let sub={op:Math.random()<0.5?'+':'-',k:ri(2,9)};
+    let base=baseFor(sub,val);
+    if(base<1){sub={op:'-',k:sub.k};base=val+sub.k;}
+    return{t:TCP,a,b,sub:{side,op:sub.op,k:sub.k,base}};
+  }
   // a varied pool that ALWAYS contains at least one of each relation
-  function makePool(n){
+  function makePool(n,hard){
     n=n||5;
-    const out=[makeOne('lt'),makeOne('gt'),makeOne('eq')];
-    while(out.length<n)out.push(makeOne(null));
+    const one=hard?makeOneHard:makeOne;
+    const out=[one('lt'),one('gt'),one('eq')];
+    while(out.length<n)out.push(one(null));
     for(let i=out.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
@@ -303,9 +318,9 @@ window.EXERCISES.types.compare=(()=>{
 
   return{
     t:TCP,
-    modes:['cmp','mulc'],
+    modes:['cmp','mulc','mulc2'],
     aidsReveal:'always',            // no number-line aid — the two numbers ARE the comparison
-    make(mode){return (mode==='cmp'||mode==='mulc')?makePool(mode==='cmp'?9:5):[];},
+    make(mode){return mode==='mulc2'?makePool(5,true):(mode==='cmp'||mode==='mulc')?makePool(mode==='cmp'?9:5):[];},
     mount,
   };
 })();

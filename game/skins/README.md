@@ -139,3 +139,11 @@ Theme → body-class mapping (set by `applyTheme`, themes.js):
 
 That's it — no `index.html` edit. The skin link is injected on load and cleared
 on unload automatically.
+
+### `petpark.skin.css` — "Sunny Picnic" (2026-12, v10.44)
+
+The pet park's skin: cream paper panes with no blur, cocoa ink, an orange / blue /
+sunshine palette, a pennant string under the header, a sandy-path number line, a sky-blue
+plus and a coral minus. The panes thicken with `--pp-night` (0..1, published on `<html>`
+by `petpark.bg.js`) so the dark ink stays readable after dark. It also carries the
+`#game-numpad` palette for this theme.

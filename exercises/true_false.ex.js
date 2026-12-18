@@ -185,9 +185,9 @@ window.EXERCISES.types.true_false=(()=>{
 
   return{
     t:TTF,
-    modes:['tf','sup','mulc'],   // 'tf' = internal tester handle
+    modes:['tf','sup','mulc','mulc2'],   // 'tf' = internal tester handle
     aidsReveal:'always',
-    make(mode){return mode==='tf'?makePool('tf'):(mode==='sup'||mode==='mulc')?makePool(mode):[];},
+    make(mode){return mode==='tf'?makePool('tf'):(mode==='sup'||mode==='mulc'||mode==='mulc2')?makePool(mode):[];},
     _resetRotation(){_q=null;_last=-1;},   // test hook
     mount,
   };

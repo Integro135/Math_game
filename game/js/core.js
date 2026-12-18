@@ -7,7 +7,7 @@
    prize (a game with no prize is absent), so `GIFT_GOALS[mode]` is falsy then. */
 // the five big games each carry a prize at grade 800 out of the box: Queen, Superman,
 // Language, Logic and אַלּוּפָה; every other game is absent → no prize (a parent can still set one)
-const DEFAULT_GIFT_GOALS={mx:800,sup:800,lang:800,logic:800,mulc:800};
+const DEFAULT_GIFT_GOALS={mx:800,sup:800,lang:800,logic:800,mulc:800,mulc2:800};
 const GIFT_GOALS={};
 function _savedGiftGoals(){try{return JSON.parse(localStorage.getItem('giftGoals')||'{}')||{};}catch(e){return {};}}
 function _rebuildGiftGoals(){
@@ -28,7 +28,7 @@ function setGiftGoal(m,val){
   if(typeof renderModePicker==='function')renderModePicker();   // refresh the 🎁 badges
   if(typeof updateGiftIndicator==='function')updateGiftIndicator();
 }
-const GIFT_MODE_LABELS={br:'גָּשֵׁר 10',b20:'גָּשֵׁר 20',mx:'מַלְכָּה',sup:'סוּפֶּרְמֶן',lang:'שָׂפָה',logic:'הִגָּיוֹן',mulc:'אַלּוּפָה'};
+const GIFT_MODE_LABELS={br:'גָּשֵׁר 10',b20:'גָּשֵׁר 20',mx:'מַלְכָּה',sup:'סוּפֶּרְמֶן',lang:'שָׂפָה',logic:'הִגָּיוֹן',mulc:'אַלּוּפָה',mulc2:'אַלּוּפָה 2'};
 /* ── Prize COUNT per win ─────────────────────────────────────────────────────
    How many prizes a winning set awards for each game (default 1, but אַלּוּפָה
    gives ×2 out of the box — DEFAULT_GIFT_COUNTS). Parent-configurable from the
@@ -36,7 +36,7 @@ const GIFT_MODE_LABELS={br:'גָּשֵׁר 10',b20:'גָּשֵׁר 20',mx:'מַ�
    'giftCounts'. GIFT_COUNTS holds ONLY counts ≥ 2 (1 = the plain single prize),
    so giftCount(mode) is the single read point. A saved override of 1 removes the
    multiplier even where a default ×N exists. */
-const DEFAULT_GIFT_COUNTS={mulc:2};   // אַלּוּפָה awards ×2 prizes per win by default
+const DEFAULT_GIFT_COUNTS={mulc:2,mulc2:2};   // אַלּוּפָה (and אַלּוּפָה 2) award ×2 prizes per win by default
 const GIFT_COUNTS={};
 function _savedGiftCounts(){try{return JSON.parse(localStorage.getItem('giftCounts')||'{}')||{};}catch(e){return {};}}
 function _rebuildGiftCounts(){
@@ -90,7 +90,7 @@ let ptype,num1,num2,num3,num4=0,aidUsed=false;
 let tcCoins=[];  // current TC problem's coin list
 let ttOp='add'; // current TT problem operator: 'add' | 'sub'
 let bgOp='sub'; // current TBG (big ± small) operator: 'add' | 'sub'
-let wpOp='sub'; // current TWP (word problem) operator: 'add' | 'sub'
+let wpOp='sub'; // current TWP (word problem) operator: 'add' | 'sub' | 'mul' (mul = אַלּוּפָה 2's multiplication stories)
 let wcOps=['add','sub']; // current TWC (chain word problem) ops: [op1,op2] each 'add'|'sub'
 /* the left-to-right result of a TWC chain a op1 b op2 c */
 function _wc(a,b,c,ops){const r=(ops&&ops[0])==='sub'?a-b:a+b;return (ops&&ops[1])==='sub'?r-c:r+c;}
@@ -309,7 +309,7 @@ function loadProblem(){
   if(ptype===TBG){bgOp=problems[idx].op||'sub';}
   if(ptype===TWP){wpOp=problems[idx].op||'sub';}
   if(ptype===TWC){wcOps=problems[idx].ops||['add','sub'];}
-  const _cor=ptype===TDA||ptype===TDS||ptype===TRA||ptype===TRS?num1:ptype===TC?num1:ptype===TPG||ptype===TPP||ptype===TCP||ptype===TTS||ptype===THF||ptype===TPL||ptype===TSQ||ptype===TCZ||ptype===TTF||ptype===TWM||ptype===TSO||ptype===TRH||ptype===TLG||ptype===TBE||ptype===TSB||ptype===TDL||ptype===TPK||ptype===TFR||ptype===TCN||ptype===TRG||ptype===TPW?num1:ptype===TMU?num2:ptype===TMC||ptype===TMK?num1*num2:ptype===TCM?num1/(num2||5):ptype===TIC?num1/(num2||2):ptype===TBC?num1*(num2||5):ptype===TWP?(wpOp==='add'?num1+num2:num1-num2):ptype===TWC?_wc(num1,num2,num3,wcOps):ptype===TT?(ttOp==='add'?num1+num2:num1-num2):ptype===TBG?(bgOp==='add'?num1+num2:num1-num2):ptype===TZ?num1+num2+num3+num4:ptype===TW?num1-num2-num3:ptype===TA||ptype===TCA||ptype===TVA||ptype===TH?num1+num2:ptype===TX?num1-num2+num3:ptype===TMA?num2-num1:num1-num2;
+  const _cor=ptype===TDA||ptype===TDS||ptype===TRA||ptype===TRS?num1:ptype===TC?num1:ptype===TPG||ptype===TPP||ptype===TCP||ptype===TTS||ptype===THF||ptype===TPL||ptype===TSQ||ptype===TCZ||ptype===TTF||ptype===TWM||ptype===TSO||ptype===TRH||ptype===TLG||ptype===TBE||ptype===TSB||ptype===TDL||ptype===TPK||ptype===TFR||ptype===TCN||ptype===TRG||ptype===TPW?num1:ptype===TMU?num2:ptype===TMC||ptype===TMK?num1*num2:ptype===TCM?num1/(num2||5):ptype===TIC?num1/(num2||2):ptype===TBC?num1*(num2||5):ptype===TWP?(wpOp==='add'?num1+num2:wpOp==='mul'?num1*num2:num1-num2):ptype===TWC?_wc(num1,num2,num3,wcOps):ptype===TT?(ttOp==='add'?num1+num2:num1-num2):ptype===TBG?(bgOp==='add'?num1+num2:num1-num2):ptype===TZ?num1+num2+num3+num4:ptype===TW?num1-num2-num3:ptype===TA||ptype===TCA||ptype===TVA||ptype===TH?num1+num2:ptype===TX?num1-num2+num3:ptype===TMA?num2-num1:num1-num2;
   report[idx]={ptype,num1,num2,num3,num4,correct:_cor,wrongs:[]};
   done=false;
   {const _pwp=document.getElementById('pw-panel');if(_pwp)_pwp.style.display='none';}   // the part–whole board shows only via the aid branch below
@@ -416,7 +416,8 @@ function loadProblem(){
   if(ptype===TMU){
     const ct=document.getElementById('chain-tools');if(ct)ct.style.display='none';
     const nlp=document.getElementById('nl-panel');
-    if(nlp){nlp.style.display='';NL.configure(num1*5,num1);NL.init(0);}
+    // (a problem may carry a longer line `k` jumps — אַלּוּפָה 2's bigger hidden factors)
+    if(nlp){nlp.style.display='';NL.configure(num1*((problems[idx]||{}).k||5),num1);NL.init(0);}
     chainGnMode=false;tdaJarMode=false;}
   // TBG (big ± small): the number line is WINDOWED around the big number —
   // num1 sits in the middle, with 10 below and 10 above (e.g. 75 → 65..85),
@@ -1201,7 +1202,7 @@ function _reportRows(){
     else if(r.ptype===TMC)eq=`✖️ ${r.num1} × ${r.num2} = ${r.correct}`;
     else if(r.ptype===TMK)eq=`🏆 ${r.num1} × ${r.num2} = ${r.correct}`;
     else if(r.ptype===TMU)eq=`❓ ${r.num1} × ${r.correct} = ${r.num1*r.correct}`;
-    else if(r.ptype===TWP)eq=`📖 ${r.num1} ${(p.op||'sub')==='add'?'+':'−'} ${r.num2} = ${r.correct}`;
+    else if(r.ptype===TWP)eq=`📖 ${r.num1} ${(p.op||'sub')==='add'?'+':p.op==='mul'?'×':'−'} ${r.num2} = ${r.correct}`;
     else if(r.ptype===TWC){const o=p.ops||['add','sub'];eq=`📖 ${r.num1} ${o[0]==='add'?'+':'−'} ${r.num2} ${o[1]==='add'?'+':'−'} ${r.num3} = ${r.correct}`;}
     else if(r.ptype===TSQ)eq=`${p.emoji||'📖'} סִפּוּר — תְּשׁוּבָה ${r.correct}`;
     else if(r.ptype===TCZ)eq=`📝 הַמִּלָּה: ${(p.opts&&p.opts[r.correct-1])||'?'}`;

@@ -17,7 +17,11 @@ Two kinds of files live here:
   `classic`, `space`, `dubai`, `reef`, `unicorns`, `savanna` (cheetah
   number-line rider + a warm amber jar of marula fruits, acacia chain-garden),
   `maldives`, `autumn` (hedgehog rider with a leaf trail + a wicker basket of
-  acorns, autumn-sapling chain-garden).
+  acorns, autumn-sapling chain-garden), `petpark` (a dachshund trots the number
+  line with a 🐾 trail — an inline SVG, not an emoji, which works because the game
+  inserts the rider as HTML; the jar is a glass treat jar with a red lid and a bone
+  knob holding bone biscuits, fish treats, yarn balls, paw cookies and tennis balls —
+  five viewBoxes; the chain garden grows tulips).
 - **`jar_stage.js` — the display engine.** A single self-contained module
   (`window.JAR_STAGE`) that owns *all* the counting-jar visuals: layout,
   drop/burst/sparkle animations, depth grid, glass shine. It is theme-agnostic

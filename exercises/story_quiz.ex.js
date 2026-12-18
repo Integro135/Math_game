@@ -396,9 +396,9 @@ window.EXERCISES.types.story_quiz=(()=>{
 
   return{
     t:TSQ,
-    modes:['story','sup','mulc'],   // 'story' = internal tester handle
+    modes:['story','sup','mulc','mulc2'],   // 'story' = internal tester handle
     aidsReveal:'always',            // a reading exercise — no arithmetic aid to lock
-    make(mode){return mode==='story'?makePool('story'):(mode==='sup'||mode==='mulc')?makePool(mode):[];},
+    make(mode){return mode==='story'?makePool('story'):(mode==='sup'||mode==='mulc'||mode==='mulc2')?makePool(mode):[];},
     _resetRotation(){for(const k in _queues)delete _queues[k];},   // test hook (queue phase)
     mount,
   };

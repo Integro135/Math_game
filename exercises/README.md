@@ -69,6 +69,38 @@ exercises/
 `compare` in §4g, `triple_sum` in §4h, `half` in §4i, `plates` in §4j. The
 `column_sub` STAGED (horizontal-first) flow used by Superman + אַלּוּפָה is in §4b.)
 
+### אַלּוּפָה 2 🥇 (`mulc2`) — the same recipe, one step harder
+
+`mulc2` is a second game in the קָשֶׁה tier. It is NOT a new deck recipe: `problems.js`
+runs the אַלּוּפָה branch with `m==='mulc2'`, and every module answers `make('mulc2')`
+with its harder cards. Card shapes, mounts and aids are unchanged, so everything
+documented for `mulc` below applies; only the numbers differ:
+
+| module | אַלּוּפָה (`mulc`) | אַלּוּפָה 2 (`mulc2`) |
+|---|---|---|
+| `triple_sum` | target 6..14 | target **15..27** (two-digit) |
+| `word_prob` | + / −, numbers ≤ 12 | **× stories** (2 of the 4 cards: a groups × b items, a 2..5, product ≤ 30) + `+` to a sum of 11..20 + `−` from 11..20; number words up to עֶשְׂרִים |
+| `word_chain` | steps within 0..12 | start 6..15, steps 3..9, every value ≤ 20 and at least one ≥ 13 |
+| `perimeter` | sides 1..4 | sides **4..9** (square ≤ 7) — perimeters up to 28; the mistake number line grows with the answer |
+| `mult_champ` | factors ≤ 4 | products 18..30 (factors 2..8) + one ×1 and one ×0 fact |
+| `mult_unknown` | small tables | 2×5..9, 3×5..7, 4×5..6, 5×3..6, 10×2..5; the skip-count line runs to a·10 (`k:10`) |
+| `plates` | product ≤ 10 | 3..5 plates × 3..5 items, product 12..20 |
+| `half` | ÷2, ÷3, totals ≤ 16 | ÷2 of 14..20, ÷3 of 12..18, **÷4** of 12/16 (רֶבַע) |
+| `deal` / `pack` / `fair` / `can_share` | totals ≤ 16 / ≤ 20 / small / 5..14 | 14..20 / 18..24 / equal share ≥ 4 / 13..21 with up to **four** friends |
+| `coin_mul` / `ice_cream` | ₪2 → 4..10, ₪5 → 10..35, ₪10 → 20..90 | ₪2 → 14..24, ₪5 → 30..60, ₪10 → 60..100 |
+| `bagel_cost` | few bagels | 6..12 bagels × ₪5 |
+| `compare` | any two numbers | two-digit numbers at most 5 apart |
+| `column_add` / `column_sub` | mixed | every card carries / borrows |
+| `balance` | `__+15=12+__`, givens 10..19; four numbers ≤ 18, pan sum ≤ 20 | givens 20..49 (at most 9 apart); four numbers ≤ 30, pan sum **22..38**, never a 0 |
+| `num_range` | 6 numbers, 10-wide ranges | **7** numbers, ranges 13–15 wide that do not start on a 5, one more number in range |
+| `word_match` | vowelled words | words shown **WITHOUT nikud** (`plain:true` → `plainWord()`: strips the points and uses the full spelling — אוזן, כיסא, ציפור) |
+| reading kinds, `logic` | — | **identical to אַלּוּפָה** — the logic puzzles (`dist` "who gets how many", `seat`) are deliberately NOT harder |
+
+`data.js` adds `mulc2` to every `EXERCISE_INDEX` entry that lists `mulc`, so a
+module added to אַלּוּפָה loads for אַלּוּפָה 2 automatically — it only needs to answer
+`make('mulc2')`. Scoring: `modePts()` = 25; prize goal 800, ×2. Tests:
+`tests/test_champion2.py`.
+
 Every file opens with the same idempotent guard and self-registration:
 
 ```js

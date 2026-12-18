@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-AUT = Path(r"c:\Code\subtraction_game\backgrounds\autumn.html").as_uri()
+AUT = (Path(__file__).resolve().parent.parent / "backgrounds" / "autumn.html").as_uri()
 
 
 def _open(page):
@@ -193,6 +193,105 @@ class TestCreatures:
         page.wait_for_function(f"_aut.taps().ground === 1 && _aut.shrooms() === {n} + 1", timeout=2_000)
 
 
+class TestRepaint:
+    """What the repaint of the scene added: the light side of every tree, the owl,
+    the shooting star, the dressed ground, the hedgehog's sniff and load."""
+
+    def test_every_tree_is_lit_from_the_side_the_sun_or_moon_is_on(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setSpeed(0)")
+        bakes = page.evaluate("_aut.prof().bakes")
+        assert bakes >= 6, "one atlas per tree to begin with"
+        for tod, name, lamp in [(0.55, "golden", "sun"), (0.2, "morning", "sun"), (0.9, "night", "moon")]:
+            page.evaluate(f"_aut.setTod({tod})")
+            # a jump of the hour re-lights the whole grove at once (no tree left in the old light)
+            page.wait_for_function(f"_aut.phase() === '{name}' && _aut.pending() === 0", timeout=5_000)
+            info = page.evaluate(f"({{ lamp: _aut.{lamp}(), trees: _aut.trees() }})")
+            assert info["lamp"]["up"], info["lamp"]
+            for T in info["trees"]:
+                assert T["side"] == (1 if info["lamp"]["x"] < T["x"] else -1), (name, info["lamp"], T)
+        assert page.evaluate("_aut.prof().bakes") > bakes, "a tree whose light changed sides was painted anew"
+        # the golden trees are the white-barked ones
+        trees = page.evaluate("_aut.trees()")
+        assert any(T["birch"] for T in trees) and all(T["birch"] == (T["pal"] == "gold") for T in trees)
+        # the slow drift of the day goes one tree a frame, and the queue drains
+        page.evaluate("_aut.setSpeed(20)")
+        page.wait_for_timeout(1_500)
+        page.evaluate("_aut.setSpeed(0)")
+        page.wait_for_function("_aut.pending() === 0", timeout=5_000)
+        assert 0.75 <= page.evaluate("_aut.layout().bk") <= 1.25     # the atlas scale, in eighths
+        assert errs == []
+
+    def test_the_owl_sleeps_by_day_and_hoots_at_night(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setSpeed(0); _aut.setTod(0.36)")
+        page.wait_for_function("_aut.owl().on && !_aut.owl().awake && _aut.owl().open < 0.15", timeout=8_000)
+        xy = page.evaluate("_aut.owlXY()")
+        page.mouse.click(xy["x"], xy["y"])                       # by day a tap makes it peek out
+        page.wait_for_function("_aut.owl().open > 0.4", timeout=2_000)
+        assert page.evaluate("_aut.taps().owl") == 1 and page.evaluate("_aut.owl().hoots") == 0
+        assert page.evaluate("_aut.taps().tree") == 0, "the tap was the owl's, not its tree's"
+        page.evaluate("_aut.setTod(0.9)")
+        page.wait_for_function("_aut.owl().awake && _aut.owl().open > 0.85", timeout=5_000)
+        hoots = page.evaluate("_aut.owl().hoots")
+        page.mouse.click(xy["x"], xy["y"])                       # after dark it hoots
+        page.wait_for_function(f"_aut.owl().hoots >= {hoots} + 1", timeout=2_000)
+        assert errs == []
+
+    def test_a_shooting_star_crosses_only_the_night_sky(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setSpeed(0); _aut.setTod(0.9)")
+        page.wait_for_function("_aut.look().stars > 0.9", timeout=5_000)
+        n = page.evaluate("_aut.shooting().n")
+        assert page.evaluate("_aut.shoot()") == n + 1
+        assert page.evaluate("_aut.shooting().on")
+        page.wait_for_function("!_aut.shooting().on", timeout=3_000)     # under a second, and gone
+        page.evaluate("_aut.setTod(0.36)")
+        page.wait_for_function("_aut.look().stars === 0", timeout=5_000)
+        page.evaluate("_aut.shoot()")
+        page.wait_for_function("!_aut.shooting().on", timeout=1_000)     # no stars by day, none shooting
+        assert errs == []
+
+    def test_the_ground_is_dressed_and_the_hedgehog_stops_to_sniff(self, page):
+        errs = _open(page)
+        lay = page.evaluate("_aut.layout()")
+        assert lay["pumpkins"] >= 1 and lay["log"] and lay["clouds"] >= 8 and lay["ridges"] == 4, lay
+        assert page.evaluate("_aut.leaves().shapes") == 6, "six kinds of leaf fall"
+        page.evaluate("_aut.wetAt(1)")
+        assert page.evaluate("_aut.rainState().wet") > 0.9
+        page.evaluate("_aut.setSpeed(0); _aut.setTod(0.36); _aut.hogStart(0.4)")
+        page.wait_for_function("_aut.hog().on && _aut.hog().curl === 0", timeout=2_000)
+        assert page.evaluate("_aut.hog().cargo") in (0, 1, 2), "a leaf, an apple or a mushroom on its back"
+        page.evaluate("_aut.hogSniff()")
+        page.wait_for_function("_aut.hog().sniff > 0.8", timeout=2_000)
+        x0 = page.evaluate("_aut.hog().x")
+        page.wait_for_timeout(300)
+        assert abs(page.evaluate("_aut.hog().x") - x0) <= 2, "it stands still while it sniffs"
+        page.wait_for_function("_aut.hog().sniff < 0.1", timeout=5_000)
+        x1 = page.evaluate("_aut.hog().x")
+        page.wait_for_function(f"_aut.hog().x > {x1} + 3", timeout=3_000)   # and walks on
+        # the harness buttons for the new things do what they say
+        page.evaluate("_aut.setTod(0.9)")
+        page.wait_for_function("_aut.look().stars > 0.9", timeout=5_000)
+        hoots, n = page.evaluate("_aut.owl().hoots"), page.evaluate("_aut.shooting().n")
+        page.evaluate("document.getElementById('owl').click(); document.getElementById('star').click()")
+        assert page.evaluate("_aut.owl().hoots") >= hoots + 1 and page.evaluate("_aut.shooting().n") == n + 1
+        page.evaluate("_aut.setTod(0.36); document.getElementById('rainbow').click()")
+        page.wait_for_function("_aut.rainState().rainbow > 0.5", timeout=10_000)
+        assert errs == []
+
+    def test_a_phone_drops_the_log_but_keeps_the_six_leaves(self, page):
+        errs = _open(page)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_function("_aut.layout().narrow", timeout=5_000)
+        lay = page.evaluate("_aut.layout()")
+        assert not lay["log"] and lay["ridges"] == 4 and lay["clouds"] >= 8, lay
+        assert page.evaluate("_aut.leaves().shapes") == 6
+        page.wait_for_function("_aut.pending() === 0", timeout=5_000)
+        assert all(T["side"] in (1, -1) for T in page.evaluate("_aut.trees()"))
+        assert errs == []
+
+
 class TestFitAndLifecycle:
     def test_a_phone_gets_the_narrow_grove(self, page):
         page.set_viewport_size({"width": 390, "height": 844})
@@ -226,7 +325,7 @@ class TestInGame:
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.goto(GAME_URL)
         page.wait_for_function("typeof pickTheme === 'function'", timeout=TIMEOUT)
-        assert page.evaluate("document.querySelectorAll('#theme-menu .tm-item').length") == 9
+        assert page.evaluate("document.querySelectorAll('#theme-menu .tm-item').length") >= 9   # themes keep being added
         page.evaluate("pickTheme('autumn')")
         page.wait_for_function("!!window._aut", timeout=TIMEOUT)
         page.wait_for_function("!!(window.AIDS && AIDS.variants.autumn)", timeout=TIMEOUT)
@@ -244,8 +343,8 @@ class TestInGame:
         assert info["toggle"] == "🍂" and info["active"] == ["pickTheme('autumn')"] and info["rider"] == "🦔"
         assert info["stored"] == "autumn"
         page.wait_for_function("_aut.bunnies().length === 3", timeout=TIMEOUT)   # the unicorn valley's guests
-        # the theme toggle cycles through autumn and on to the first theme
+        # the theme toggle cycles through autumn and on to the next theme (whichever follows it in the list)
         page.evaluate("toggleTheme()")
-        page.wait_for_function("document.body.classList.contains('theme-girls')", timeout=TIMEOUT)
+        page.wait_for_function("!document.body.classList.contains('theme-autumn')", timeout=TIMEOUT)
         assert page.evaluate("window._aut") is None, "the autumn scene cleaned up after itself"
         assert errs == []

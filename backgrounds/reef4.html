@@ -9,10 +9,14 @@
      lives in reef4.bg.js — the SAME file the game loads (single source of
      truth); the hero creatures are the canvas rigs in reef_rigs/. The buttons
      poke window._reef4: the hour keys, Pause / Fast ×20, the quality tier
-     (Q2 / Q1 / Q0), the visitors (Turtle, Dolphins, Shark, Whale, Orca),
-     Clean (a fish turns spotty and goes to the station), Trick (everyone
-     does one), Poop, Restart. The harness pins quality 2 — headless frame
-     gaps would otherwise step the tier down by themselves.
+     (Q2 / Q1 / Q0), TRAVEL (swim to the other reef world — the same thing
+     as a tap on the far reef; the clock shows which world we are in), the
+     visitors of world A (Turtle, Dolphins, Shark, Whale, Orca) and of world
+     B (Manta, Squid, Whale shark, Mantas — a button only answers in its own
+     world), Clean (a fish turns spotty and goes to the station), Trick
+     (everyone does one), Poop, Restart. The harness pins quality 2 —
+     headless frame gaps would otherwise step the tier down by themselves.
+     Debug sheets by hash: #corals #corals2 #fish #fish2 #sway #sway2.
      ─────────────────────────────────────────────────────────────────────── -->
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -47,11 +51,16 @@
   <button data-q="2" class="on">Q2</button>
   <button data-q="1">Q1</button>
   <button data-q="0">Q0</button>
-  <button data-visit="turtle">Turtle</button>
-  <button data-visit="dolphin">Dolphins</button>
-  <button data-visit="shark">Shark</button>
-  <button data-giant="whale">Whale</button>
-  <button data-giant="orca">Orca</button>
+  <button id="travel">Travel</button>
+  <button data-visit="turtle" data-w="a">Turtle</button>
+  <button data-visit="dolphin" data-w="a">Dolphins</button>
+  <button data-visit="shark" data-w="a">Shark</button>
+  <button data-giant="whale" data-w="a">Whale</button>
+  <button data-giant="orca" data-w="a">Orca</button>
+  <button data-visit="manta" data-w="b">Manta</button>
+  <button data-visit="squid" data-w="b">Squid</button>
+  <button data-giant="whaleshark" data-w="b">Whale shark</button>
+  <button data-giant="mantas" data-w="b">Mantas</button>
   <button id="clean">Clean</button>
   <button id="trick">Trick</button>
   <button id="poop">Poop</button>
@@ -62,10 +71,13 @@
 let cleanup = null, paused = false, fast = false, q = 2;
 const $ = id => document.getElementById(id), T = () => window._reef4;
 function start(){ if (cleanup) cleanup(); cleanup = window.BACKGROUNDS.reef4.init({ stage: $('stage') }); T().quality(q); }
+window._reefStop = () => { if (cleanup){ cleanup(); cleanup = null; } };     // the module's own cleanup and nothing after it (the tests look at what is left)
+window._reefStart = start;
 document.querySelectorAll('[data-tod]').forEach(b => b.onclick = e => { e.stopPropagation(); T().setTod(+b.dataset.tod); });
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); q = +b.dataset.q; T().quality(q); document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); });
-document.querySelectorAll('[data-visit]').forEach(b => b.onclick = e => { e.stopPropagation(); T().visit(b.dataset.visit); });
-document.querySelectorAll('[data-giant]').forEach(b => b.onclick = e => { e.stopPropagation(); T().giant(b.dataset.giant); });
+document.querySelectorAll('[data-visit]').forEach(b => b.onclick = e => { e.stopPropagation(); if (T().world() === b.dataset.w) T().visit(b.dataset.visit); });
+document.querySelectorAll('[data-giant]').forEach(b => b.onclick = e => { e.stopPropagation(); if (T().world() === b.dataset.w) T().giant(b.dataset.giant); });
+$('travel').onclick = e => { e.stopPropagation(); T().travel(); };
 $('pause').onclick = e => { e.stopPropagation(); paused = !paused; e.target.classList.toggle('on', paused); T().setSpeed(paused ? 0 : (fast ? 20 : 1)); };
 $('fast').onclick = e => { e.stopPropagation(); fast = !fast; e.target.classList.toggle('on', fast); T().setSpeed(paused ? 0 : (fast ? 20 : 1)); };
 $('clean').onclick = e => { e.stopPropagation(); T().soil('dory') || T().soil('bfly') || T().soil('ytang'); };
@@ -75,7 +87,10 @@ $('restart').addEventListener('click', e => { e.stopPropagation(); start(); });
 setInterval(() => {
   if (!T()) return;
   const t = T().tod(), p = T().perf(), h = (5 + t * 24) % 24;
+  const w = T().world();
+  document.querySelectorAll('[data-w]').forEach(b => { b.style.opacity = b.dataset.w === w ? 1 : 0.4; });
   $('clock').textContent =
+    'WORLD ' + w.toUpperCase() + (T().travelling() ? ' → ' + T().trip().to.toUpperCase() : '') + '  |  ' +
     T().phase().toUpperCase() + ' · ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') +
     '  |  cast ' + p.cast + '  |  Q' + p.Q + (p.halfRate ? ' ½ rate' : '') + '  |  ' + p.blits + ' blits, ' + p.live + ' live  |  ' + p.costEma.toFixed(1) + ' ms';
 }, 250);

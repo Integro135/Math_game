@@ -44,9 +44,14 @@ window.EXERCISES.types.deal=(()=>{
   for(let m=3;m<=6;m++)SPECS.push({k:2,m});
   for(let m=2;m<=5;m++)SPECS.push({k:3,m});
   for(let m=2;m<=4;m++)SPECS.push({k:4,m});
-  function makePool(cnt){
+  // אַלּוּפָה 2 (mulc2, `hard`): bigger piles — 2 friends × 7..9, 3 × 5..6, 4 × 4..5 (14..20 items)
+  const SPECS_HARD=[];
+  for(let m=7;m<=9;m++)SPECS_HARD.push({k:2,m});
+  for(let m=5;m<=6;m++)SPECS_HARD.push({k:3,m});
+  for(let m=4;m<=5;m++)SPECS_HARD.push({k:4,m});
+  function makePool(cnt,hard){
     // one card per friend-count first, so a pool always MIXES 2, 3 and 4 friends
-    const byK=[2,3,4].map(k=>sh(SPECS.filter(s=>s.k===k)));
+    const byK=[2,3,4].map(k=>sh((hard?SPECS_HARD:SPECS).filter(s=>s.k===k)));
     const picks=[];for(let i=0;picks.length<cnt;i++){const L=byK[i%3];if(L.length)picks.push(L.shift());if(i>40)break;}
     const its=sh(ITEMS.slice());
     return sh(picks).map((sp,i)=>{const it=its[i%its.length];
@@ -206,9 +211,9 @@ window.EXERCISES.types.deal=(()=>{
 
   return{
     t:TDL,
-    modes:['deal','mx','mulc'],
+    modes:['deal','mx','mulc','mulc2'],
     aidsReveal:'always',            // no host aid — the dealing IS the manipulative
-    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='deal'?makePool(6):[];},
+    make(mode){return mode==='mx'?makePool(1):mode==='mulc'?makePool(2):mode==='mulc2'?makePool(2,true):mode==='deal'?makePool(6):[];},
     mount,
   };
 })();

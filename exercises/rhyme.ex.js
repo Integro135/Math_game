@@ -256,10 +256,10 @@ window.EXERCISES.types.rhyme=(()=>{
 
   return{
     t:TRH,
-    modes:['rhy','lang','sup','mulc'],   // 'rhy' = internal tester handle
+    modes:['rhy','lang','sup','mulc','mulc2'],   // 'rhy' = internal tester handle
     aidsReveal:'always',
     make(mode){return mode==='rhy'?makePool('rhy')
-      :(mode==='sup'||mode==='mulc'||mode==='lang')?makePool(mode):[];},
+      :(mode==='sup'||mode==='mulc'||mode==='mulc2'||mode==='lang')?makePool(mode):[];},
     _resetRotation(){_q=null;_last=-1;},   // test hook
     _bank:BANK,_distractors:DISTRACTORS,   // test hooks (unambiguity checks)
     mount,

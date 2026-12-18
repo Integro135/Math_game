@@ -1,0 +1,410 @@
+/* ── Pet Park skin — "Sunny Picnic" ─────────────────────────────────────────
+   The game floats over the animals' playground like a sheet of cream picnic
+   paper: thin, no blur, hairline borders, ghost buttons — it should OCCLUDE
+   AS LITTLE OF THE PARK AS POSSIBLE. The park is LIGHT by day, so contrast
+   comes from COCOA ink + soft white halos. At night the park goes dark; the
+   scene (backgrounds/petpark.bg.js) publishes --pp-night (0 day … 1 night) on
+   <html>, and the panes below thicken with it so the cocoa ink stays readable.
+   The ± controls are SKY BLUE and CORAL — never green (green = "correct").
+
+   A skin owns four families:  1. palette (CSS vars, also fed to success
+   screens)   2. fonts/type   3. glass transparency   4. position on screen.
+   ───────────────────────────────────────────────────────────────────────── */
+
+:root{
+  --skin-primary: #FF8A3D;   /* slide orange  */
+  --skin-accent:  #1565C0;   /* collar blue — the exercise highlight ink (reads on cream) */
+  --skin-glow:    #FFC93F;   /* sunshine      */
+  --skin-text:    #3A2618;   /* cocoa — in-game ink over the LIGHT park */
+  /* success/gift/intro screens draw over near-black: cocoa vanishes there */
+  --skin-ov-text: #FFD98A;
+}
+
+/* ── 4. POSITION — top-centre, in the sky between the cat tree and the slide ── */
+body.theme-petpark .wrap{max-width:700px;padding-top:8px}
+
+/* ── 3. GLASS — cream paper, no blur: the park shows through ── */
+body.theme-petpark .glass{
+  background:rgba(255,251,242,calc(.32 + .30*var(--pp-night,0)));
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  border:1px solid rgba(150,98,58,.30);
+  box-shadow:0 10px 36px rgba(70,40,16,.16);
+}
+
+/* ════ HEADER — a thin ribbon closed by a string of pennants ════ */
+body.theme-petpark .header{
+  background:linear-gradient(180deg,
+    rgba(255,251,242,calc(.42 + .34*var(--pp-night,0))),
+    rgba(255,251,242,calc(.10 + .50*var(--pp-night,0))));
+  border:none;box-shadow:none;border-radius:18px 18px 12px 12px;
+  padding:10px 18px 14px;margin-bottom:10px;position:relative;
+}
+body.theme-petpark .header::after{
+  content:'';position:absolute;left:6%;right:6%;bottom:1px;height:9px;opacity:.9;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 9'%3E%3Cpath d='M0,.7H96' stroke='%23fff' stroke-width='1.4'/%3E%3Cpath d='M2,1h12l-6,8z' fill='%23FF6B6B'/%3E%3Cpath d='M18,1h12l-6,8z' fill='%23FFA33D'/%3E%3Cpath d='M34,1h12l-6,8z' fill='%23FFD23F'/%3E%3Cpath d='M50,1h12l-6,8z' fill='%2363C76A'/%3E%3Cpath d='M66,1h12l-6,8z' fill='%234FA3F7'/%3E%3Cpath d='M82,1h12l-6,8z' fill='%23B48CF2'/%3E%3C/svg%3E") center top/96px 9px repeat-x;
+}
+body.theme-petpark .uni{display:none}
+body.theme-petpark .hdr-top{gap:0}
+
+/* title — cocoa to orange, wide tracking, no shimmer, no emojis */
+body.theme-petpark .title{
+  font-family:'Fredoka One',cursive;font-size:1.55rem;letter-spacing:.14em;
+  animation:none;
+  background:linear-gradient(180deg,#5A3418 0%,#B4541C 55%,#F0882E 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 1px 6px rgba(255,255,255,.6));
+}
+
+/* stats — small cocoa readouts */
+body.theme-petpark .hdr-stats{
+  margin-top:4px;gap:26px;font-size:.84rem;font-weight:800;
+  color:#6B452C;letter-spacing:.05em;text-shadow:0 1px 3px rgba(255,255,255,.6);
+}
+body.theme-petpark .hdr-stats strong{color:#1565C0;text-shadow:0 1px 3px rgba(255,255,255,.65)}
+body.theme-petpark .mode-ind{color:#6B452C;letter-spacing:.04em;text-shadow:0 1px 3px rgba(255,255,255,.6)}
+body.theme-petpark .mode-ind .mi-cur{color:#D9541E}
+
+/* progress — a 3px pennant-coloured thread */
+body.theme-petpark .prog-wrap{
+  height:3px;max-width:320px;margin-top:8px;border-radius:2px;
+  background:rgba(120,80,50,.2);
+}
+body.theme-petpark .prog-bar{
+  background:linear-gradient(90deg,#FF6B6B,#FFA33D,#FFD23F,#4FA3F7,#B48CF2);
+  box-shadow:0 0 8px rgba(255,180,80,.7);
+}
+
+/* ════ SETTINGS MODAL (a dialog — stays readable and mostly opaque) ════ */
+body.theme-petpark #settings-ov{background:rgba(40,24,10,.5)}
+body.theme-petpark .settings-box{
+  background:linear-gradient(170deg,rgba(255,253,247,.97),rgba(255,244,226,.97));
+  border:1px solid rgba(190,120,60,.5);
+  box-shadow:0 0 40px rgba(240,150,60,.22),0 22px 60px rgba(60,34,12,.35);
+}
+body.theme-petpark .settings-title{
+  background:linear-gradient(90deg,#D9541E,#1565C0);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+/* parent gate — the multiplication question in collar blue (!important beats
+   the element's inline gold; readable on the cream box) */
+body.theme-petpark #parent-q{color:#1565C0 !important}
+body.theme-petpark .set-sec-lbl{color:#6B452C}
+body.theme-petpark .set-toggle,
+body.theme-petpark .set-name{color:#6B452C}
+body.theme-petpark .set-name input{
+  color:#3A2618;border-color:rgba(190,120,60,.45);background:rgba(255,255,255,.6);
+}
+body.theme-petpark .set-name input:focus{border-color:#1565C0;background:rgba(255,255,255,.85)}
+body.theme-petpark .set-name input::placeholder{color:rgba(107,69,44,.5)}
+body.theme-petpark .tier-tab{
+  background:transparent;border:1px solid rgba(190,120,60,.4);color:#8A5A36;
+}
+body.theme-petpark .tier-tab:hover{background:rgba(255,138,61,.10)}
+body.theme-petpark .tier-tab.active{
+  background:rgba(255,201,63,.22);border-color:rgba(217,130,30,.7);color:#3A2618;
+  box-shadow:0 0 10px rgba(255,180,60,.3);
+}
+body.theme-petpark .lvl-btn{
+  background:transparent;border:1px solid rgba(190,120,60,.36);color:#7A4E2E;
+  box-shadow:none;
+}
+body.theme-petpark .lvl-btn:hover{
+  background:rgba(255,138,61,.10);border-color:rgba(217,130,30,.6);
+  box-shadow:0 0 12px rgba(255,160,70,.25);
+}
+body.theme-petpark .lvl-btn.active{
+  background:rgba(79,163,247,.18);
+  border:1px solid rgba(30,110,210,.65);color:#12509A;font-weight:900;
+  box-shadow:0 0 12px rgba(90,160,250,.4),inset 0 0 12px rgba(150,200,255,.12);
+  transform:scale(1.06);
+}
+body.theme-petpark .lvl-btn.active:hover{transform:scale(1.08)}
+/* settings sub-tabs + prize editor + history — the base colours are LIGHT (built
+   for dark skins) and vanish on this cream box, so recolour them cocoa */
+body.theme-petpark .set-tab{
+  background:transparent;border:1px solid rgba(190,120,60,.4);color:#8A5A36;
+}
+body.theme-petpark .set-tab:hover{background:rgba(255,138,61,.10)}
+body.theme-petpark .set-tab.active{
+  background:rgba(255,201,63,.22);border-color:rgba(217,130,30,.7);color:#3A2618;
+  box-shadow:0 2px 10px rgba(255,180,60,.3);
+}
+body.theme-petpark .prize-lbl{color:#6B452C}
+body.theme-petpark .prize-inp{
+  color:#3A2618;border-color:rgba(190,120,60,.45);background:rgba(255,255,255,.6);
+}
+body.theme-petpark .prize-inp:focus{border-color:#1565C0;background:rgba(255,255,255,.85)}
+body.theme-petpark .prize-inp::placeholder{color:rgba(107,69,44,.5)}
+body.theme-petpark .hist-grade{color:#C2410C}
+body.theme-petpark .hist-game{color:#1565C0}
+body.theme-petpark .hist-name{color:#3A2618}
+body.theme-petpark .hist-date{color:rgba(107,69,44,.62)}
+body.theme-petpark .hist-empty{color:rgba(107,69,44,.74)}
+
+/* ════ THE CARD — an open sheet of cream paper ════ */
+body.theme-petpark .card{
+  background:radial-gradient(120% 90% at 50% 30%,
+    rgba(255,251,242,calc(.40 + .28*var(--pp-night,0))),
+    rgba(255,251,242,calc(.16 + .30*var(--pp-night,0))) 70%);
+  border:1px solid rgba(150,98,58,.28);border-radius:12px 12px 20px 20px;
+  box-shadow:none;padding:18px 18px 14px;
+}
+/* corner pins — a red and a blue button, like the pennants' string */
+body.theme-petpark .card::before,
+body.theme-petpark .card::after{
+  content:'';position:absolute;width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle,#FFE9D6 0%,rgba(255,107,107,.8) 40%,transparent 70%);
+  pointer-events:none;
+}
+body.theme-petpark .card::before{top:-3px;right:-3px;box-shadow:0 0 10px rgba(255,120,90,.8)}
+body.theme-petpark .card::after {bottom:-3px;left:-3px;box-shadow:0 0 10px rgba(79,163,247,.8);
+  background:radial-gradient(circle,#E0F0FF 0%,rgba(79,163,247,.8) 40%,transparent 70%)}
+
+/* ════ EQUATION — cocoa ink with a soft white halo ════ */
+body.theme-petpark .eq-n,body.theme-petpark .eq-res{
+  color:#3A2618;
+  text-shadow:0 0 10px rgba(255,255,255,.9),0 1px 3px rgba(255,255,255,.65);
+}
+body.theme-petpark .eq-op{text-shadow:0 0 8px rgba(255,255,255,.85)}
+body.theme-petpark .op-p{color:#1E7FD6}   /* plus  — sky blue */
+body.theme-petpark .op-m{color:#E0522E}   /* minus — coral    */
+body.theme-petpark .op-e{color:#B4541C}   /* equals — ginger  */
+body.theme-petpark .eq-res{color:#1565C0}
+
+body.theme-petpark .ans-inp,body.theme-petpark .tx-sub-inp{
+  background:rgba(255,255,255,.5);
+  border:2px solid rgba(217,130,30,.6);color:#3A2618;
+  box-shadow:0 0 10px rgba(255,170,70,.2),inset 0 0 10px rgba(255,255,255,.35);
+}
+body.theme-petpark .ans-inp:focus,body.theme-petpark .tx-sub-inp:focus{
+  border-color:#4FA3F7;background:rgba(255,255,255,.66);
+  box-shadow:0 0 18px rgba(79,163,247,.5),inset 0 0 10px rgba(255,255,255,.4);
+}
+
+/* the check button — a ring of sunshine */
+body.theme-petpark .chk-btn{
+  background:rgba(255,253,247,.45);
+  border:2px solid rgba(217,130,30,.7);color:#A2490F;
+  box-shadow:0 0 12px rgba(255,180,60,.4),inset 0 0 10px rgba(255,230,160,.25);
+}
+body.theme-petpark .chk-btn::after{background:none}
+body.theme-petpark .chk-btn:hover{
+  border-color:#F0882E;color:#7A3408;
+  box-shadow:0 0 22px rgba(255,180,60,.65),inset 0 0 14px rgba(255,230,160,.35);
+}
+
+/* hint + divider + feedback */
+body.theme-petpark .hint{color:#6B452C;text-shadow:0 1px 3px rgba(255,255,255,.65);letter-spacing:.02em}
+body.theme-petpark .div{background:linear-gradient(90deg,transparent,rgba(190,120,60,.45),transparent)}
+body.theme-petpark .fb-ok{color:#157A4E;text-shadow:0 1px 4px rgba(255,255,255,.75)}
+body.theme-petpark .fb-err{color:#D6336C;text-shadow:0 1px 4px rgba(255,255,255,.75)}
+body.theme-petpark #tf-msg{color:#12509A;text-shadow:0 1px 4px rgba(255,255,255,.8)}
+body.theme-petpark #tf-nl-note{color:#1565C0}
+
+/* ════ ACTION BUTTONS — ghost outlines on cream ════ */
+body.theme-petpark .btn{
+  background:rgba(255,253,247,.42);text-shadow:none;
+  border:1.5px solid rgba(190,120,60,.5);color:#7A4320;
+  box-shadow:0 0 10px rgba(255,170,70,.16);
+  font-weight:800;letter-spacing:.03em;
+}
+body.theme-petpark .btn::after{background:none}
+body.theme-petpark .btn:hover{box-shadow:0 0 18px rgba(255,170,70,.38)}
+body.theme-petpark .b-chk{border-color:rgba(217,130,30,.7);color:#A2490F}
+body.theme-petpark .b-chk:hover,body.theme-petpark .b-chk:active{
+  background:rgba(255,201,63,.2);box-shadow:0 0 20px rgba(255,180,60,.45)}
+body.theme-petpark .b-try,body.theme-petpark .b-nxt{border-color:rgba(224,82,46,.6);color:#B93C1C}
+body.theme-petpark .b-try:hover,body.theme-petpark .b-try:active,
+body.theme-petpark .b-nxt:hover,body.theme-petpark .b-nxt:active{
+  background:rgba(255,120,90,.14);box-shadow:0 0 20px rgba(255,120,90,.4)}
+body.theme-petpark .b-rpl{
+  background:rgba(79,163,247,.16);border-color:rgba(30,110,210,.7);color:#12509A;
+  text-shadow:none;box-shadow:0 0 14px rgba(90,160,250,.35)}
+body.theme-petpark .b-rpl:hover,body.theme-petpark .b-rpl:active{
+  background:rgba(79,163,247,.26);box-shadow:0 0 24px rgba(90,160,250,.5)}
+
+/* utility buttons — faint cream circles; the aid-toggle icon ink is cocoa */
+body.theme-petpark .games-drop-btn,body.theme-petpark .theme-toggle-btn{
+  background:rgba(255,253,247,.5);border:1px solid rgba(190,120,60,.45);
+  box-shadow:0 0 8px rgba(255,170,70,.22);
+}
+body.theme-petpark .games-drop-btn{color:#7A4320}
+body.theme-petpark .tt-hint-icon{
+  background:rgba(255,253,247,.5);border-color:rgba(30,110,210,.5);color:#12509A;
+  box-shadow:0 0 8px rgba(90,160,250,.25);
+}
+body.theme-petpark .gift-indicator{
+  background:transparent;border:1px solid rgba(217,130,30,.55);color:#A2490F;
+  box-shadow:0 0 10px rgba(255,170,70,.22);
+}
+body.theme-petpark #score-star{filter:drop-shadow(0 0 6px rgba(255,200,40,.8))}
+
+/* coin stage — an airy tray */
+body.theme-petpark .coins-stage{
+  background:rgba(255,251,242,.3);border:1px solid rgba(190,120,60,.24);
+}
+body.theme-petpark .coin-lbl{color:#8A5A36}
+body.theme-petpark .tc-eq-lbl,body.theme-petpark .tc-hint-top{color:#6B452C}
+
+/* ════ THE PARK NUMBER LINE — the sandy path, a bead on every step ════
+   Track = the path (sand, a darker rim). Ticks = cocoa pebbles, an orange
+   bead on the fives. ± controls: plus = SKY BLUE, minus = CORAL (no green). */
+body.theme-petpark #nl-panel{background:transparent;border:none;box-shadow:none}
+body.theme-petpark #nl-panel .nl-bar-track{
+  height:6px;border:none;border-radius:3px;
+  background:linear-gradient(180deg,#F8E2B4,#E4BE82);
+  box-shadow:0 1px 0 rgba(120,80,40,.6),0 0 8px rgba(255,220,150,.5);
+}
+body.theme-petpark #nl-panel .tick{
+  width:5px;height:5px;border-radius:50%;top:calc(100% + 5px);
+  background:rgba(107,69,44,.7);box-shadow:0 0 4px rgba(255,255,255,.6);
+}
+body.theme-petpark #nl-panel .tick.major{
+  width:8px;height:8px;top:calc(100% + 3px);
+  background:#FF8A3D;box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 0 8px rgba(255,160,60,.8);
+}
+/* the panel is transparent, so labels sit over the park. Sunny yellow numbers
+   (white on the 0/5/10/15/20 anchors) in a cocoa outline, so they pop over the
+   lawn by day and by night */
+body.theme-petpark #nl-panel .nl-num{
+  color:#FFE066;
+  text-shadow:0 1px 2px rgba(50,28,12,.95),0 -1px 2px rgba(50,28,12,.85),
+              1px 0 2px rgba(50,28,12,.85),-1px 0 2px rgba(50,28,12,.85);
+}
+body.theme-petpark #nl-panel .nl-num.major{
+  color:#FFFFFF;
+  text-shadow:0 1px 2px rgba(50,28,12,.95),0 -1px 2px rgba(50,28,12,.9),
+              1px 0 2px rgba(50,28,12,.9),-1px 0 2px rgba(50,28,12,.9);
+}
+body.theme-petpark #nl-panel .nl-dot::after{
+  background:rgba(79,163,247,.9);box-shadow:0 0 6px rgba(79,163,247,.9);
+}
+body.theme-petpark #nl-panel .kang{
+  filter:drop-shadow(0 2px 4px rgba(60,34,12,.4)) drop-shadow(0 0 8px rgba(255,255,255,.7));
+}
+body.theme-petpark #nl-panel .arc-add{stroke:rgba(30,127,214,.95)}
+body.theme-petpark #nl-panel .arc-sub{stroke:rgba(224,82,46,.95)}
+
+body.theme-petpark #nl-panel .side-btn{border-radius:50%}
+body.theme-petpark #nl-panel .btn-plus{
+  background:linear-gradient(160deg,#8CC8FF,#2E86E0 80%);color:#FFF;
+  border:2px solid rgba(255,255,255,.6);
+  box-shadow:0 4px 0 #1A5AA6,0 4px 12px rgba(46,134,224,.45);
+}
+body.theme-petpark #nl-panel .btn-minus{
+  background:linear-gradient(160deg,#FFA98C,#E8573A 80%);color:#FFF;
+  border:2px solid rgba(255,255,255,.6);
+  box-shadow:0 4px 0 #A8381F,0 4px 12px rgba(232,87,58,.45);
+}
+/* reset ↺ / undo ↩ — FROSTED-WHITE pills + a strong saturated icon, legible
+   over every hour of the park's day */
+body.theme-petpark #nl-panel .btn-reset{
+  background:rgba(255,255,255,.88);border:1.5px solid #5AA0EE;color:#1657C8;
+  text-shadow:0 1px 0 rgba(255,255,255,.6);
+  box-shadow:0 2px 6px rgba(40,90,180,.35),0 0 10px rgba(110,180,255,.35);
+}
+body.theme-petpark #nl-panel .btn-reset:hover{background:#fff}
+body.theme-petpark #nl-panel .btn-undo{
+  background:rgba(255,255,255,.88);border:1.5px solid #F09A5A;color:#C2410C;
+  text-shadow:0 1px 0 rgba(255,255,255,.6);
+  box-shadow:0 2px 6px rgba(180,80,20,.32);
+}
+body.theme-petpark #nl-panel .btn-undo:hover{background:#fff}
+
+/* ════ CHAIN MODE — the same path + sky/coral ± ════ */
+body.theme-petpark .pgm-bar{
+  height:6px;border:none;border-radius:3px;
+  background:linear-gradient(180deg,#F8E2B4,#E4BE82);
+  box-shadow:0 1px 0 rgba(120,80,40,.6),0 0 7px rgba(255,220,150,.45);
+}
+body.theme-petpark .pgm-dot{
+  background:radial-gradient(circle at 38% 36%,#FFF,#FFB36B);
+  border-color:rgba(255,255,255,.9);box-shadow:0 0 10px rgba(255,160,70,.85);
+}
+body.theme-petpark .pgm-nl-num{color:rgba(107,69,44,.8)}
+body.theme-petpark .pgm-nl-num5{color:#A2490F;text-shadow:0 1px 2px rgba(255,255,255,.65)}
+body.theme-petpark .pgm-arc-add{stroke:rgba(30,127,214,.95)}
+body.theme-petpark .pgm-arc-sub{stroke:rgba(224,82,46,.95)}
+body.theme-petpark .pgm-side{border-radius:50%;font-size:2.1rem}
+body.theme-petpark .pgm-side::after{background:none}
+body.theme-petpark .pgm-plus{
+  background:linear-gradient(160deg,#8CC8FF,#2E86E0 80%);color:#FFF;
+  border:2px solid rgba(255,255,255,.6);
+  box-shadow:0 4px 0 #1A5AA6,0 4px 12px rgba(46,134,224,.45);
+}
+body.theme-petpark .pgm-minus{
+  background:linear-gradient(160deg,#FFA98C,#E8573A 80%);color:#FFF;
+  border:2px solid rgba(255,255,255,.6);
+  box-shadow:0 4px 0 #A8381F,0 4px 12px rgba(232,87,58,.45);
+}
+body.theme-petpark .pgm-jar-btm{
+  background:rgba(255,253,247,.75);border-color:rgba(217,130,30,.5);
+}
+body.theme-petpark .pgm-val{color:#1565C0;text-shadow:0 1px 2px rgba(255,255,255,.75)}
+body.theme-petpark .pgm-rst{border-color:rgba(107,69,44,.34);color:rgba(107,69,44,.66)}
+body.theme-petpark .pgm-rst:hover{background:rgba(255,138,61,.15);color:#3A2618}
+
+/* number-hover tooltip — a cream card (the objects come from the pet-park aid
+   variant: paw-print treats) */
+body.theme-petpark #num-tt{
+  --ntt-accent:#A2490F;
+  background:rgba(255,253,247,.98);
+  border:1px solid rgba(217,130,30,.55);
+  box-shadow:0 6px 22px rgba(70,40,16,.25),0 0 14px rgba(255,170,70,.2);
+}
+body.theme-petpark #num-tt .ntt-lbl{color:#7A4320}
+
+/* ════ END SCREEN ════ */
+body.theme-petpark .end-ttl{
+  background:linear-gradient(135deg,#D9541E,#FFB020 55%,#1565C0);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+body.theme-petpark .end-sc{color:#6B452C}
+body.theme-petpark .end-grade-num{
+  background:linear-gradient(135deg,#1E7FD6,#F0882E,#D9541E);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 1px 6px rgba(255,255,255,.65));
+}
+body.theme-petpark .end-grade-max{color:rgba(107,69,44,.72)}
+body.theme-petpark .end-grade-msg{color:#6B452C}
+
+@media(max-width:480px){
+  body.theme-petpark .title{font-size:1.2rem;letter-spacing:.1em}
+}
+
+/* the skip pill (language cards, appears after 2 mistakes) — a COOL periwinkle
+   ghost, deliberately distinct from the warm try/next accents */
+body.theme-petpark .b-skip{border-color:rgba(110,110,220,.6);color:#4F4FB8;background:rgba(130,130,235,.10);box-shadow:0 0 12px rgba(130,130,235,.25)}
+body.theme-petpark .b-skip:hover,body.theme-petpark .b-skip:active{
+  background:rgba(130,130,235,.16);box-shadow:0 0 20px rgba(130,130,235,.4)}
+
+/* ════ THE PART–WHOLE BOARD (aids/part_whole.js) over the light park ════
+   White labels wash out on the sky — wrap them in the cocoa outline the
+   number line's labels use; bars / circles get a cocoa rim. */
+body.theme-petpark #pw-panel{background:rgba(255,255,255,.24);border-color:rgba(217,130,30,.5)}
+body.theme-petpark .pw-lbl,body.theme-petpark .pw-counts,body.theme-petpark .pw-match{
+  color:#FFFFFF;
+  text-shadow:0 1px 2px rgba(50,28,12,.95),0 -1px 2px rgba(50,28,12,.9),
+              1px 0 2px rgba(50,28,12,.9),-1px 0 2px rgba(50,28,12,.9);
+}
+body.theme-petpark .pw-count b{color:#FFE066}
+body.theme-petpark .pw-inp{background:rgba(255,255,255,.6);border-color:rgba(217,130,30,.85);color:#3A2618;
+  text-shadow:none;box-shadow:0 3px 0 rgba(120,70,30,.35)}
+body.theme-petpark .pw-inp::placeholder{color:rgba(58,38,24,.45)}
+body.theme-petpark .pw-arms path{stroke:rgba(162,73,15,.75)}
+body.theme-petpark .pw-item i{border-color:#FFFFFF;box-shadow:0 0 0 2px rgba(107,69,44,.8),inset 0 0 0 1px rgba(107,69,44,.3)}
+body.theme-petpark .pw-dot.on i,body.theme-petpark .pw-bar s.on,body.theme-petpark .pw-bar s.pre{background:#4FA3F7}
+body.theme-petpark .pw-bar[data-pre]::after{background:rgba(50,28,12,.9)}
+body.theme-petpark .pw-bar s{border-inline-end-color:rgba(107,69,44,.55)}
+body.theme-petpark .pw-canvas{background:rgba(255,255,255,.32);border-color:rgba(217,130,30,.55)}
+body.theme-petpark .pw-btn.pw-undo,body.theme-petpark .pw-btn.pw-clear{background:rgba(255,255,255,.6);border-color:rgba(217,130,30,.85);color:#6B452C}
+
+/* ════ THE ON-SCREEN NUMBER PAD (game/css/numpad.css reads these) ════
+   cocoa glass → sunshine ✔ (dark ink), coral ⌫ */
+body.theme-petpark #game-numpad{
+  --np-panel:rgba(58,36,20,.86);--np-border:rgba(255,190,110,.5);
+  --np-key:rgba(255,236,200,.18);--np-key-hi:rgba(255,236,200,.38);
+  --np-del:rgba(255,120,90,.36);
+  --np-ok:linear-gradient(135deg,#FFD23F,#FF9A2E);--np-ok-ink:#3A2000;
+  --np-ok-hi:linear-gradient(135deg,#FFE066,#FFB04A);
+}
