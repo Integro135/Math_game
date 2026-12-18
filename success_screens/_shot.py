@@ -81,8 +81,11 @@ def sheet(frames, cols, path):
     img.save(path)
 
 
+sys.path.insert(0, str(HERE.parent / "tests"))
+from helpers import CHROME_EXE   # the first Chrome that exists on this machine (same lookup as the test suite)
+
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(headless=True, executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    browser = pw.chromium.launch(headless=True, executable_path=CHROME_EXE)
     errors = []
 
     def new_page(fake_clock):
