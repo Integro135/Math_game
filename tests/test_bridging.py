@@ -656,11 +656,11 @@ class TestBridge20:
             assert self._hard(TA, a, b, t), f"{a}{'+' if t == TA else '-'}{b} is not a big crossing"
 
     def test_b20_pts_and_prize(self, page):
-        """b20 scores 15 per answer and, by default, carries NO prize (only
-        Superman + אַלּוּפָה do)."""
+        """b20 scores 15 per answer and, by default, carries ONE prize at 800."""
         self._switch(page)
         assert page.evaluate("modePts()") == 15
-        assert page.evaluate("GIFT_GOALS['b20'] == null"), "b20 has no default prize"
+        assert page.evaluate("GIFT_GOALS['b20']") == 800, "b20 prize must default to 800"
+        assert page.evaluate("giftCount('b20')") == 1, "b20 awards a single prize"
 
     def test_b20_active_button_marker(self, page):
         self._switch(page)

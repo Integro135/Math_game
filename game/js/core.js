@@ -5,9 +5,10 @@
    means NO prize for that game — no 🎁 badge on its picker button, no gift
    screen on completion. GIFT_GOALS holds ONLY the games that currently have a
    prize (a game with no prize is absent), so `GIFT_GOALS[mode]` is falsy then. */
-// the five big games each carry a prize at grade 800 out of the box: Queen, Superman,
-// Language, Logic and אַלּוּפָה; every other game is absent → no prize (a parent can still set one)
-const DEFAULT_GIFT_GOALS={mx:800,sup:800,lang:800,logic:800,mulc:800,mulc2:800};
+// out of the box: Bridge 10/20, Queen, Superman, Language, Logic and אַלּוּפָה carry a prize at
+// grade 800; אַלּוּפָה 2 (the hardest game) at 600; the basic games (1+1, 5, 10, 20) are absent
+// → no prize (a parent can still set one)
+const DEFAULT_GIFT_GOALS={br:800,b20:800,mx:800,sup:800,lang:800,logic:800,mulc:800,mulc2:600};
 const GIFT_GOALS={};
 function _savedGiftGoals(){try{return JSON.parse(localStorage.getItem('giftGoals')||'{}')||{};}catch(e){return {};}}
 function _rebuildGiftGoals(){
@@ -30,13 +31,13 @@ function setGiftGoal(m,val){
 }
 const GIFT_MODE_LABELS={br:'גָּשֵׁר 10',b20:'גָּשֵׁר 20',mx:'מַלְכָּה',sup:'סוּפֶּרְמֶן',lang:'שָׂפָה',logic:'הִגָּיוֹן',mulc:'אַלּוּפָה',mulc2:'אַלּוּפָה 2'};
 /* ── Prize COUNT per win ─────────────────────────────────────────────────────
-   How many prizes a winning set awards for each game (default 1, but אַלּוּפָה
+   How many prizes a winning set awards for each game (default 1, but אַלּוּפָה 2
    gives ×2 out of the box — DEFAULT_GIFT_COUNTS). Parent-configurable from the
    settings prizes tab (the ×N input next to the goal), persisted in localStorage
    'giftCounts'. GIFT_COUNTS holds ONLY counts ≥ 2 (1 = the plain single prize),
    so giftCount(mode) is the single read point. A saved override of 1 removes the
    multiplier even where a default ×N exists. */
-const DEFAULT_GIFT_COUNTS={mulc:2,mulc2:2};   // אַלּוּפָה (and אַלּוּפָה 2) award ×2 prizes per win by default
+const DEFAULT_GIFT_COUNTS={mulc2:2};   // only אַלּוּפָה 2 awards ×2 prizes per win by default; every other game ×1
 const GIFT_COUNTS={};
 function _savedGiftCounts(){try{return JSON.parse(localStorage.getItem('giftCounts')||'{}')||{};}catch(e){return {};}}
 function _rebuildGiftCounts(){

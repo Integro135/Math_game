@@ -31,13 +31,14 @@ class TestGiftReward:
 
     def test_gift_thresholds_configured(self, page):
         """GIFT_GOALS holds numeric thresholds for the reward modes only. By
-        default the five big games — Queen (mx), Superman (sup), Language (lang),
-        Logic (logic) and אַלּוּפָה (mulc) — carry a prize at 800; every other game
-        (b20/br + the basic 0/5/10/20/big) has no threshold → never a gift."""
+        default Bridge 10/20 (br/b20), Queen (mx), Superman (sup), Language (lang),
+        Logic (logic) and אַלּוּפָה (mulc) carry a prize at 800, אַלּוּפָה 2 (mulc2)
+        at 600; the basic games (0/5/10/20/big) have no threshold → never a gift."""
         goals = page.evaluate("GIFT_GOALS")
-        for m in ("mx", "sup", "lang", "logic", "mulc"):
+        for m in ("br", "b20", "mx", "sup", "lang", "logic", "mulc"):
             assert goals.get(m) == 800, f"{m} prize must default to 800, got {goals.get(m)}"
-        for m in ("b20", "br", "0", "5", "10", "20", "big"):
+        assert goals.get("mulc2") == 600
+        for m in ("0", "5", "10", "20", "big"):
             assert goals.get(m) is None, f"mode {m} must NOT have a gift threshold"
 
     def test_gift_screen_is_special_not_in_rotation(self, page):
@@ -101,11 +102,12 @@ class TestPrizeConfig:
         assert inputs == games and inputs >= 5, f"expected {games} goal inputs, got {inputs}"
 
     def test_default_thresholds_only_reward_games(self, page):
-        """Out of the box Queen, Superman, Language, Logic and אַלּוּפָה carry a prize
-        at 800; every other game (b20/br + the basic ones) has none."""
+        """Out of the box Bridge 10/20, Queen, Superman, Language, Logic and אַלּוּפָה
+        carry a prize at 800, אַלּוּפָה 2 at 600; the basic games have none."""
         goals = page.evaluate("GIFT_GOALS")
-        assert all(goals.get(m) == 800 for m in ("mx", "sup", "lang", "logic", "mulc")), goals
-        for m in ("b20", "br", "0", "5", "10", "20"):
+        assert all(goals.get(m) == 800 for m in ("br", "b20", "mx", "sup", "lang", "logic", "mulc")), goals
+        assert goals.get("mulc2") == 600, f"אַלּוּפָה 2 prize must default to 600, got {goals.get('mulc2')}"
+        for m in ("0", "5", "10", "20"):
             assert goals.get(m) is None, f"game {m} must start with no prize"
 
     def test_badge_shows_only_when_prize_set(self, page):
@@ -172,23 +174,26 @@ class TestPrizeConfig:
 # ─────────────────────────────────────────────────────────
 
 class TestPrizeCount:
-    def test_default_counts_sup_plain_mulc_x2(self, page):
-        """Out of the box Superman awards ONE prize (plain 🎁), while אַלּוּפָה awards
-        TWO by default (DEFAULT_GIFT_COUNTS.mulc=2 → 🎁×2 on its picker badge)."""
+    def test_default_counts_only_mulc2_x2(self, page):
+        """Out of the box every prize game awards ONE prize (plain 🎁) — Superman
+        and אַלּוּפָה included — while אַלּוּפָה 2 awards TWO (DEFAULT_GIFT_COUNTS.mulc2=2
+        → 🎁×2 on its picker badge)."""
         assert page.evaluate("giftCount('sup')") == 1
-        assert page.evaluate("giftCount('mulc')") == 2, "אַלּוּפָה must default to ×2 prizes"
-        sup_badge = page.evaluate("document.getElementById('lbsup').textContent")
-        assert "🎁" in sup_badge and "×" not in sup_badge, f"sup plain 🎁 expected, got {sup_badge!r}"
-        assert "🎁×2" in page.evaluate("document.getElementById('lbmulc').textContent"), \
-            "אַלּוּפָה picker badge must read 🎁×2 by default"
+        assert page.evaluate("giftCount('mulc')") == 1, "אַלּוּפָה must default to a single prize"
+        assert page.evaluate("giftCount('mulc2')") == 2, "אַלּוּפָה 2 must default to ×2 prizes"
+        for b in ("lbsup", "lbmulc"):
+            badge = page.evaluate(f"document.getElementById('{b}').textContent")
+            assert "🎁" in badge and "×" not in badge, f"{b}: plain 🎁 expected, got {badge!r}"
+        assert "🎁×2" in page.evaluate("document.getElementById('lbmulc2').textContent"), \
+            "אַלּוּפָה 2 picker badge must read 🎁×2 by default"
 
-    def test_mulc_count_can_be_overridden_back_to_one(self, page):
-        """A parent can drop אַלּוּפָה's default ×2 back to a single prize —
+    def test_mulc2_count_can_be_overridden_back_to_one(self, page):
+        """A parent can drop אַלּוּפָה 2's default ×2 back to a single prize —
         setGiftCount(...,1) removes the multiplier even though the DEFAULT is 2."""
-        assert page.evaluate("giftCount('mulc')") == 2
-        page.evaluate("setGiftCount('mulc', 1)")
-        assert page.evaluate("giftCount('mulc')") == 1, "override to 1 must win over the ×2 default"
-        assert "×" not in page.evaluate("document.getElementById('lbmulc').textContent"), \
+        assert page.evaluate("giftCount('mulc2')") == 2
+        page.evaluate("setGiftCount('mulc2', 1)")
+        assert page.evaluate("giftCount('mulc2')") == 1, "override to 1 must win over the ×2 default"
+        assert "×" not in page.evaluate("document.getElementById('lbmulc2').textContent"), \
             "the picker badge drops back to a plain 🎁"
 
     def test_set_count_shows_multiplier_on_badge_and_indicator(self, page):
@@ -197,8 +202,8 @@ class TestPrizeCount:
         page.evaluate("setGiftCount('sup', 3)")
         assert page.evaluate("giftCount('sup')") == 3
         assert "🎁×3" in page.evaluate("document.getElementById('lbsup').textContent")
-        assert "🎁×2" in page.evaluate("document.getElementById('lbmulc').textContent"), \
-            "mulc keeps its own default ×2 (untouched by setting sup)"
+        assert "🎁×2" in page.evaluate("document.getElementById('lbmulc2').textContent"), \
+            "mulc2 keeps its own default ×2 (untouched by setting sup)"
         enter_mode(page, 'sup')
         page.wait_for_function("typeof problems!=='undefined' && problems.length>0", timeout=TIMEOUT)
         assert "🎁×3" in page.evaluate("document.getElementById('gift-next').textContent")
@@ -255,4 +260,5 @@ class TestPrizeCount:
         cnts = page.evaluate("document.querySelectorAll('#prize-row .prize-cnt').length")
         assert cnts == games, f"expected {games} count inputs, got {cnts}"
         assert page.evaluate("document.getElementById('pcsup').value") == "2"
-        assert page.evaluate("document.getElementById('pcmulc').value") == "2"   # אַלּוּפָה default ×2
+        assert page.evaluate("document.getElementById('pcmulc').value") == "1"    # אַלּוּפָה default ×1
+        assert page.evaluate("document.getElementById('pcmulc2').value") == "2"   # אַלּוּפָה 2 default ×2

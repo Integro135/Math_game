@@ -98,7 +98,7 @@ documented for `mulc` below applies; only the numbers differ:
 
 `data.js` adds `mulc2` to every `EXERCISE_INDEX` entry that lists `mulc`, so a
 module added to אַלּוּפָה loads for אַלּוּפָה 2 automatically — it only needs to answer
-`make('mulc2')`. Scoring: `modePts()` = 25; prize goal 800, ×2. Tests:
+`make('mulc2')`. Scoring: `modePts()` = 25; prize goal 600, ×2. Tests:
 `tests/test_champion2.py`.
 
 Every file opens with the same idempotent guard and self-registration:
@@ -582,8 +582,8 @@ return { t:TMK, modes:['mulc'], aidsReveal:'always', make(mode){…}, mount };
 
 It is the sole game in the **`hard` tier** (`DIFFICULTY_GROUPS`, tier label
 `קָשֶׁה`, game tile `אַלּוּפָה 🏆`, `modePts('mulc')=20`, prize goal
-`DEFAULT_GIFT_GOALS.mulc=700`, and it awards **×2 prizes** per win by default
-via `DEFAULT_GIFT_COUNTS.mulc=2`).
+`DEFAULT_GIFT_GOALS.mulc=800`, a single prize per win — only אַלּוּפָה 2 awards
+×2 by default, via `DEFAULT_GIFT_COUNTS.mulc2=2`).
 
 ### Data side — `make('mulc')`
 `makePool()` → EVERY factor pair with **product ≤ 16** (both factors ≥ 2),
@@ -1019,9 +1019,10 @@ boot / setMode(m) / restart()
   ptype is on screen, so one field in a type file changes when its aids appear.
   It may be PER-MODE (an object keyed by mode) — e.g. `column_sub` is
   `{mx:'always',sup:'always',mulc:'always'}`.
-- **Gift goals.** `DEFAULT_GIFT_GOALS` (`core.js`) = `{sup:800, mulc:600}`
-  — only Superman + אַלּוּפָה carry a prize; every other game (incl. `b20`/`mx`/`br`
-  and the basic `0/5/10/20/big`) has no prize threshold by default.
+- **Gift goals.** `DEFAULT_GIFT_GOALS` (`core.js`) =
+  `{br:800, b20:800, mx:800, sup:800, lang:800, logic:800, mulc:800, mulc2:600}` —
+  one prize each, except אַלּוּפָה 2 which awards ×2 (`DEFAULT_GIFT_COUNTS = {mulc2:2}`);
+  the basic games (`0/5/10/20/big`) have no prize by default.
 
 ---
 

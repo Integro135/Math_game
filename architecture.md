@@ -455,7 +455,7 @@ Current recipes:
   targets, × word problems, sides 4..9 in the perimeter, un-vowelled `word_match` …
   (full table: `exercises/README.md`, "אַלּוּפָה 2"). Reading and logic cards are the
   אַלּוּפָה ones on purpose. Its type rotation has its own cursor (`typeCursor_mulc2`);
-  `modePts('mulc2')=25`, prize goal 800 ×2. A TWP card may now carry `op:'mul'`
+  `modePts('mulc2')=25`, prize goal 600 ×2. A TWP card may now carry `op:'mul'`
   (core `_cor` and the report row handle ×), and a TMU card may carry `k` — the
   number of skip-count hops on its line (default 5).
 

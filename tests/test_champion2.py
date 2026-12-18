@@ -48,7 +48,7 @@ class TestChampion2Registration:
         _enter(page)
         assert page.evaluate("mode") == 'mulc2'
         assert page.evaluate("modePts()") == 25, "אלופה 2 is worth 25 points a card"
-        assert page.evaluate("DEFAULT_GIFT_GOALS.mulc2") == 800
+        assert page.evaluate("DEFAULT_GIFT_GOALS.mulc2") == 600
         assert page.evaluate("DEFAULT_GIFT_COUNTS.mulc2") == 2
         assert "🎁×2" in page.evaluate("document.getElementById('lbmulc2').textContent")
 

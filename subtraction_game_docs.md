@@ -492,8 +492,9 @@ const GL = 12;
 ### `DEFAULT_GIFT_GOALS` — יעדי פרס
 
 ```javascript
-// core.js — רק סוּפֶּרְמֶן + אַלּוּפָה נושאות פרס; לכל שאר הרמות אין יעד
-const DEFAULT_GIFT_GOALS={sup:800, mulc:600};
+// core.js — גשר 10, גשר 20, מלכה, סופרמן, שפה, הגיון ואלופה: פרס אחד ב-800; אלופה 2: 2 פרסים ב-600; לרמות הבסיסיות אין יעד
+const DEFAULT_GIFT_GOALS={br:800,b20:800,mx:800,sup:800,lang:800,logic:800,mulc:800,mulc2:600};
+const DEFAULT_GIFT_COUNTS={mulc2:2};   // כמה פרסים בזכייה (ברירת מחדל 1)
 // setGiftGoal: ערך 0/ריק מסיר את הפרס; אחרת נגזם ל-≤1000
 ```
 

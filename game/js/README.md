@@ -150,13 +150,14 @@ This is the largest file and owns nearly all gameplay state and logic.
   `GIFT_GOALS`/`GIFT_MODE_LABELS` and `GL` (=12).
 - **Per-game prize levels** (settings): `GIFT_GOALS` is a live object built by
   `_rebuildGiftGoals()` from `DEFAULT_GIFT_GOALS`
-  (`{sup:800, mulc:600}` — **only Superman + אַלּוּפָה** carry a prize; every
-  other game, incl. `b20`/`mx`/`br` and the basic modes, ships with none) merged with per-game
+  (`{br:800, b20:800, mx:800, sup:800, lang:800, logic:800, mulc:800, mulc2:600}`;
+  the basic modes ship with none) merged with per-game
   overrides persisted in `localStorage.giftGoals`. A game with **level 0 / empty
   has no prize** (absent from `GIFT_GOALS`, no 🎁 badge, no gift screen).
   `setGiftGoal(mode, val)` saves an override (0 clears it, capped at 1000) and
   refreshes the picker + indicator. **Prize COUNT per win**: `GIFT_COUNTS` /
-  `giftCount(mode)` (default 1, persisted in `localStorage.giftCounts` via
+  `giftCount(mode)` (default 1 — only אַלּוּפָה 2 ships at ×2 via
+  `DEFAULT_GIFT_COUNTS = {mulc2:2}` — persisted in `localStorage.giftCounts` via
   `setGiftCount`) says how many prizes a winning set awards; counts > 1 show as
   `🎁×N` on the picker button + header indicator, are written on the end screen
   (`.end-gift-count` — "זָכִית בְּ־N פְּרָסִים!") and recorded per history entry
@@ -262,8 +263,8 @@ This is the largest file and owns nearly all gameplay state and logic.
 - **`report` & `endGame`**: `calcGrade()` scores out of 1000 (100 per
   clean-first-try problem, floored at 101). `endGame()` renders the end screen,
   logs the set via `recordHistory()`, and if the grade clears the game's prize
-  level (`GIFT_GOALS[mode] > 0`, parent-configurable — defaults `sup:800,
-  mulc:600`) shows the 🎁 badge + schedules `showGiftScreen()`.
+  level (`GIFT_GOALS[mode] > 0`, parent-configurable — defaults 800 for
+  `br/b20/mx/sup/lang/logic/mulc`, 600 for `mulc2`) shows the 🎁 badge + schedules `showGiftScreen()`.
 - **number-hover tooltip** (`#num-tt`): hovering any `.eq-n`/`.eq-res` renders
   that number as **objects borrowed from the active aid variant's jar art**
   (`AIDS.current.jar.itemSVG`), grouped in fives, positioned below (flips above
