@@ -2,7 +2,8 @@
 (success_screens/success-<name>.js): each is registered in the rotation, renders
 normal + super without errors, and its cleanup() removes every node it added
 (the spec's skip contract). The 2026-10 batch replaced the 10 OLDEST screens,
-which must be gone from the manifest and the folder."""
+and on 2026-12-18 thirty new screens arrived while the next 15 oldest were
+retired — every retired screen must be gone from the manifest and the folder."""
 import pytest
 from pathlib import Path
 from helpers import *
@@ -30,12 +31,25 @@ BATCH_DEC = ['unicorn-gallop', 'mermaid-wave', 'cupcake-sprinkles', 'puppy-fetch
 BATCH_NOV23 = ['swan-heart', 'hummingbird-flower', 'enchanted-rose', 'potion-bottle', 'ice-skater',
                'sparkler-heart', 'bead-bracelet', 'cotton-candy', 'space-kitten', 'giraffe-star']
 
+# 2026-12-18: thirty MORE (two batches of 15), appended after BATCH_NOV23 ...
+BATCH_DEC18 = ['dino-hatch', 'paper-boat', 'fairy-castle', 'pancake-flip', 'polar-cub-aurora',
+               'chameleon-colors', 'cocoon-butterfly', 'jack-in-box', 'elephant-rainbow', 'snowman-build',
+               'axolotl-smile', 'roller-coaster', 'magic-hat', 'sheep-jump', 'seal-balance',
+               'star-fishing', 'popcorn-pop', 'koi-pond', 'hamster-wheel', 'magic-carpet',
+               'sloth-hang', 'teapot-party', 'anglerfish-glow', 'wishing-well', 'tiger-cub',
+               'parrot-rainbow', 'bubble-bath', 'mouse-moon', 'kitten-piano', 'deer-meadow']
+
 # ...which replaced the ten OLDEST screens (the first 10 manifest entries)
+# ...and on 2026-12-18 the next 15 oldest were retired (the first 15 manifest entries)
+RETIRED_DEC18 = ['bubble-pop', 'magic-wand', 'rocket-launch', 'princess-crown', 'butterfly-swarm',
+                 'snow-sparkle', 'dolphin-splash', 'fireworks-show', 'confetti-cannon', 'shooting-stars',
+                 'balloon-float', 'trophy-shine', 'paint-splash', 'music-notes', 'pinwheel-spin']
+
 RETIRED = ['supernova', 'comet-shower', 'constellation-heart', 'electric-orb', 'lightning-storm',
            'blooming-garden', 'unicorn-rainbow', 'black-hole-stars', 'star-race', 'aurora-glow']
 
 
-@pytest.mark.parametrize("name", BATCH + BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23)
+@pytest.mark.parametrize("name", BATCH + BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23 + BATCH_DEC18)
 def test_screen_renders_and_cleans_up(page, name):
     page.wait_for_function(f"window.SUCCESS && SUCCESS.styles.some(s=>s.name==='{name}')", timeout=TIMEOUT)
     errs = []
@@ -70,7 +84,7 @@ def test_batch_is_listed_in_success_files(page):
         assert f"success-{n}" in files
 
 
-@pytest.mark.parametrize("name", BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23)
+@pytest.mark.parametrize("name", BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23 + BATCH_DEC18)
 def test_new_screen_stops_all_frames_and_listeners_on_cleanup(page, name):
     """After a mid-animation skip, the screen schedules NO further animation
     frames or timeouts and has removed its resize listener."""
@@ -119,18 +133,18 @@ def test_new_screen_stops_all_frames_and_listeners_on_cleanup(page, name):
 
 def test_october_batch_is_appended_newest_last(page):
     files = page.evaluate("SUCCESS_FILES")
-    tail = BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23
+    tail = BATCH_OCT + BATCH_NOV + BATCH_DEC + BATCH_NOV23 + BATCH_DEC18
     assert files[-len(tail):] == [f"success-{n}" for n in tail]
 
 
 def test_retired_screens_are_gone(page):
-    """The ten oldest screens were removed: not in the manifest, not registered,
-    and their files are deleted."""
+    """The retired screens (the ten oldest in 2026-10, the next 15 on 2026-12-18)
+    are gone: not in the manifest, not registered, and their files are deleted."""
     files = page.evaluate("SUCCESS_FILES")
     names = page.evaluate("SUCCESS.styles.map(s => s.name)")
-    for n in RETIRED:
+    for n in RETIRED + RETIRED_DEC18:
         assert f"success-{n}" not in files, f"{n} still in SUCCESS_FILES"
         assert n not in names, f"{n} still registered"
         assert not (Path(GAME_URL_DIR) / "success_screens" / f"success-{n}.js").exists(), f"{n}.js still on disk"
-    assert len(files) == 95, f"expected 95 rotation screens, got {len(files)}"
+    assert len(files) == 110, f"expected 110 rotation screens, got {len(files)}"
     assert len(set(files)) == len(files), "duplicate SUCCESS_FILES entries"

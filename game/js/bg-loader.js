@@ -4,7 +4,8 @@
    runtime (script/link tag injection — the only dynamic mechanism that
    works on file://, where fetch/ES-modules are CORS-blocked):
 
-   • backgrounds/<name>.bg.js   — scene module:
+   • backgrounds/<theme>/<name>.bg.js — scene module (each pack lives in its own
+     folder, named like the pack without its version digit: space4 → space/):
         window.BACKGROUNDS[name] = { skin, aids, init({stage}) → cleanup }
    • game/skins/<skin>.skin.css — the game's look over that backdrop
         (palette, fonts, glass transparency, position on screen)
@@ -16,7 +17,7 @@
         }
         (the engine in game/js/aids.js stays generic and reads the variant)
    • success screens            — register into window.SUCCESS.styles
-        (see success_screens_spec.md); files listed in SUCCESS_FILES
+        (see success_screens/success_screens_spec.md); files listed in SUCCESS_FILES
         (game/js/data.js) are injected at boot.
    • exercises/<name>.ex.js     — self-contained exercise TYPES:
         window.EXERCISES.types[name] = { mount({root,a,b,api}) → cleanup }
@@ -34,7 +35,11 @@ let _bgCleanup = null;
 let _injected = {};
 let _skinLink = null;
 
-let _injectQ = {};
+let _injectQ = {};
+/* where a scene module lives: its own folder under backgrounds/, named like the pack
+   without its version digit (space4 → backgrounds/space/space4.bg.js). */
+function _bgFile(name){ return 'backgrounds/' + name.replace(/\d+$/, '') + '/' + name + '.bg.js'; }
+
 function _injectScript(src, onload){
   if(_injected[src] === true){ if(onload) onload(); return; }
   // already loading — queue the callback instead of firing it early
@@ -250,7 +255,7 @@ function loadBackground(name){
   // (space4 does its heavy black-hole precomputation while its script runs, so a
   //  slow scene's "drawing" label goes up before the fetch, not after)
   if(gl) gl.step(slow ? (LOAD_STEPS[name] || 'מְצַיְּרִים אֶת הָעוֹלָם…') : 'טוֹעֲנִים אֶת הָרֶקַע…', 0.3);
-  _injectScript('backgrounds/' + name + '.bg.js', () => {
+  _injectScript(_bgFile(name), () => {
     if(!window.BACKGROUNDS[name] && gl) gl.done();   // the script failed — never leave the screen up
     start();
   });
@@ -283,7 +288,7 @@ function preloadAll(){
         document.head.appendChild(l);
       }
     };
-    if(window.BACKGROUNDS[n]) warm(); else _injectScript('backgrounds/' + n + '.bg.js', warm);
+    if(window.BACKGROUNDS[n]) warm(); else _injectScript(_bgFile(n), warm);
   });
   // every exercise type across all modes ("all levels")
   (typeof EXERCISE_INDEX !== 'undefined' ? EXERCISE_INDEX : []).forEach(e => {

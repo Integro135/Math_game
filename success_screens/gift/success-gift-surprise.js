@@ -7,7 +7,7 @@
    (game/js/success.js → showGiftScreen) מפעיל אותו רק בסוף מקצה כשהציון
    חוצה את רף המתנה (GIFT_GOALS ב-core.js). לכן הוא נרשם תחת
    window.SUCCESS.special.gift ולא תחת window.SUCCESS.styles (הרוטציה).
-   חוזה ה-show() זהה לשאר המסכים (ראו success_screens_spec.md §"מסכי פרס"). */
+   חוזה ה-show() זהה לשאר המסכים (ראו success_screens/success_screens_spec.md §"מסכי פרס"). */
 (function () {
   'use strict';
   window.SUCCESS = window.SUCCESS || {};

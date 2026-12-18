@@ -1,6 +1,6 @@
 /* ── Savanna aid variant — a cheetah bounding the number line + a clay-amber
    fruit jar ─────────────────────────────────────────────────────────────────
-   For the Pride-Rock-at-sunset background (backgrounds/savanna.bg.js,
+   For the Pride-Rock-at-sunset background (backgrounds/legacy/savanna/savanna.bg.js,
    aids:'savanna'). A cheetah runs the number line (golden dust trail, warm
    sunset fireworks); the counting jar is a warm amber vessel that fills with
    round marula fruits, and the chain garden grows little acacia trees.

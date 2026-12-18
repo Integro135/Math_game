@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ice_rigs — the parade</title>
+<!-- A dev page: every character of the ice world, large, in every pose.
+       parade.html?show=elder | younger | people | animals | all   (default: all; elder = Elza, younger = Anna)
+       &s=1.6     the scale of the figures        &t=2.4   freeze the clock at this second
+       &night     the cast's night veil over them (as the scene lays it) -->
+<style>
+  html,body{margin:0;background:#9ec3ea;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="world.js"></script>
+<script src="../../characters/anna/anna.art.js"></script>
+<script src="../../characters/elza/elza.art.js"></script>
+<script src="people.js"></script>
+<script src="animals.js"></script>
+<script>
+(function(){
+  'use strict';
+  var q = new URLSearchParams(location.search), show = q.get('show') || 'all', SC = +(q.get('s') || 1.5), frozen = q.has('t') ? +q.get('t') : null, night = q.has('night');
+  var cv = document.getElementById('c'), g = cv.getContext('2d'), IP = window.IcePeople, IA = window.IceAnimals;
+  var cells = [];
+  function people(who){
+    var P = IP.POSE;
+    [['idle', function(t){ return P.idle(t); }], ['wave', function(t){ return P.wave(t); }], ['glide', function(t){ return Object.assign(P.glide(t), { sk: -0.7, hr: -0.8, ck: -0.8 }); }],
+     ['spiral', function(t){ return Object.assign(P.spiral((t * 0.4) % 1), { sk: -0.8, hr: -0.9, ck: -0.9 }); }], ['spin', function(t){ return P.spin(t * 0.5); }], ['spin (side)', function(){ return Object.assign(P.spin(0), { turn: 0.19 }); }],
+     ['back', function(){ return { turn: 0.5, aL: [0.3, 0.1], aR: [0.3, 0.1] }; }], ['curtsy', function(t){ return P.curtsy((t * 0.5) % 1); }], ['cast', function(t){ return P.cast((t * 0.4) % 1); }],
+     ['windup', function(t){ return P.windup((t * 0.6) % 1); }], ['scoop', function(t){ return P.scoop((t * 0.5) % 1); }], ['pet', function(t){ return P.pet((t * 0.4) % 1); }],
+     ['hold', function(t){ return P.hold(t); }], ['waltz', function(t){ return P.waltz(t); }], ['cheer', function(t){ return P.cheer(t); }], ['cold', function(t){ return P.cold(t); }],
+     ['look left, blink', function(t){ return Object.assign(P.idle(t), { dir: -1, hx: 0.8, gx: 0.8, blink: (t % 1.2) < 0.25 ? 1 : 0, smile: 0.2 }); }], ['laugh', function(t){ return Object.assign(P.idle(t), { open: 0.8, joy: 1, smile: 1, ht: 0.08 }); }]
+    ].forEach(function(e){ cells.push({ label: who + ' · ' + e[0], w: 196, h: 244, draw: function(x, y, t){ var p = e[1](t); p.x = x; p.y = y; p.s = SC; p.t = t; if (p.dir === undefined) p.dir = 1; IP.draw(g, who, p); } }); });
+  }
+  function animals(){
+    if (!IA) return;
+    IA.PARADE.forEach(function(e){ cells.push({ label: e[0], w: e[2] || 190, h: e[3] || 150, draw: function(x, y, t){ e[1](g, x, y, SC, t); } }); });
+  }
+  if (show === 'elder' || show === 'people' || show === 'all') people('elder');
+  if (show === 'younger' || show === 'people' || show === 'all') people('younger');
+  if (show === 'animals' || show === 'all') animals();
+  function layout(){
+    var W = Math.max(600, innerWidth), x = 0, y = 0, rowH = 0;
+    cells.forEach(function(c){ var w = c.w * SC, h = c.h * SC; if (x + w > W){ x = 0; y += rowH; rowH = 0; } c.x = x; c.y = y; x += w; rowH = Math.max(rowH, h); });
+    cv.width = W; cv.height = y + rowH + 10;
+  }
+  layout(); addEventListener('resize', layout);
+  function frame(ms){
+    var t = frozen === null ? ms / 1000 : frozen;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    var gr = g.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, '#a9cdf0'); gr.addColorStop(1, '#7fb0e2'); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
+    cells.forEach(function(c){
+      var w = c.w * SC, h = c.h * SC, fx = c.x + w / 2, fy = c.y + h - 14 * SC;
+      g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.ellipse(fx, fy, w * 0.36, 7 * SC, 0, 0, Math.PI * 2); g.fill();
+      g.save(); c.draw(fx, fy, t); g.restore();
+      g.fillStyle = 'rgba(10,30,70,0.7)'; g.font = '600 12px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(c.label, fx, c.y + 14);
+    });
+    if (night){ g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(14,26,70,0.46)'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over'; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

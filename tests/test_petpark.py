@@ -1,16 +1,16 @@
-"""The PET PARK (backgrounds/petpark.bg.js, the 🐱 theme): cats and dachshunds
+"""The PET PARK (backgrounds/petpark/petpark.bg.js, the 🐱 theme): cats and dachshunds
 in a playground built for animals — a slide, swings, a seesaw, a rainbow tunnel,
 a sandbox, a tall cat tree, a goldfish on a spring, a hoop, a fountain, a bench
 and a kennel — through a full day, with the unicorn valley's bunnies hopping in
-the grass. Every animal is a canvas rig (petpark_rigs/pets.js, the bunny from
-unicorn_rigs/critters.js) driven by a little behaviour script.
+the grass. Every animal is a canvas rig (petpark/rigs/pets.js, the bunny from
+shared/critters.js) driven by a little behaviour script.
 The scene tests run on the standalone petpark.html harness (window._pp hooks);
 the last class opens the real game."""
 from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-PARK = (Path(__file__).resolve().parent.parent / "backgrounds" / "petpark.html").as_uri()
+PARK = (Path(__file__).resolve().parent.parent / "backgrounds" / "petpark" / "petpark.html").as_uri()
 READY = "!!window._pp && _pp.ready() && _pp.pets().length > 0"
 PLAY = ["slide", "swing", "seesaw", "tunnel", "sandbox", "catTree", "springer", "hoop", "fountain", "bench", "kennel"]
 CAT_COATS = {"tabby", "ginger", "tuxedo", "white", "calico", "grey", "siamese"}
@@ -465,14 +465,14 @@ class TestInGame:
             toggle: document.getElementById('theme-toggle').textContent,
             active: [...document.querySelectorAll('.tm-item.active')].map(b => b.getAttribute('onclick')),
             stored: localStorage.getItem('gameTheme'),
-            scripts: [...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/')),
+            scripts: [...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; }),
             primary: getComputedStyle(document.documentElement).getPropertyValue('--skin-primary').trim().toUpperCase(),
             ink: getComputedStyle(document.documentElement).getPropertyValue('--skin-text').trim().toUpperCase(),
             bunnies: _pp.bunnies().length, cats: _pp.cats().length, dogs: _pp.dogs().length,
         })""")
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert info["toggle"] == "🐱" and info["active"] == ["pickTheme('petpark')"] and info["stored"] == "petpark"
-        for src in ("backgrounds/petpark.bg.js", "petpark_rigs/pets.js", "petpark_rigs/park.js", "unicorn_rigs/critters.js", "savanna_rigs/kit.js", "aids/petpark.aids.js"):
+        for src in ("backgrounds/petpark/petpark.bg.js", "petpark/rigs/pets.js", "petpark/rigs/park.js", "shared/critters.js", "shared/kit.js", "aids/petpark.aids.js"):
             assert src in info["scripts"], f"{src} is loaded"
         assert info["primary"] == "#FF8A3D" and info["ink"] == "#3A2618", "the skin's palette is in"
         assert info["cats"] >= 4 and info["dogs"] >= 3 and info["bunnies"] >= 2

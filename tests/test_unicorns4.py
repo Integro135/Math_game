@@ -1,14 +1,14 @@
-"""The UNICORN VALLEY, rebuilt from scratch (backgrounds/unicorns4.bg.js, the 🦄
+"""The UNICORN VALLEY, rebuilt from scratch (backgrounds/unicorns/unicorns4.bg.js, the 🦄
 theme — the game's default look): the castle, the rainbow, the crystal falls
 and the pond through a full day, a mare and her foal in the meadow, visiting
 unicorns, a winged flyer, hopping bunnies and a swan family — every one a
-canvas rig from unicorn_rigs/. The scene tests run on the standalone
+canvas rig from unicorns/rigs/. The scene tests run on the standalone
 unicorns4.html harness (window._uni4 hooks); the last class opens the real game."""
 from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-UNI = (Path(__file__).resolve().parent.parent / "backgrounds" / "unicorns4.html").as_uri()
+UNI = (Path(__file__).resolve().parent.parent / "backgrounds" / "unicorns" / "unicorns4.html").as_uri()
 HZ = 560             # the meadow's horizon in design units
 
 
@@ -267,13 +267,13 @@ class TestInGame:
             stage: getComputedStyle(document.getElementById('stars-layer')).display,
             canvases: document.querySelectorAll('#stars-layer canvas').length,
             modules: Object.keys(window.BACKGROUNDS),
-            scripts: [...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/')),
+            scripts: [...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; }),
             domActors: document.querySelectorAll('#stars-layer .uni, #stars-layer .u3-castle').length,
         })""")
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert "unicorns4" in info["modules"] and "unicorns3" not in info["modules"], "the old valley is not loaded"
-        assert "unicorn_rigs/unicorn.js" in info["scripts"] and "unicorn_rigs/critters.js" in info["scripts"] and "savanna_rigs/kit.js" in info["scripts"]
-        assert not any(s.startswith("unicorns/") for s in info["scripts"]) and info["domActors"] == 0, "everything is drawn on the one canvas"
+        assert "unicorns/rigs/unicorn.js" in info["scripts"] and "shared/critters.js" in info["scripts"] and "shared/kit.js" in info["scripts"]
+        assert not any(s.startswith("legacy/unicorns/") for s in info["scripts"]) and info["domActors"] == 0, "everything is drawn on the one canvas"
         assert len(page.evaluate("_uni4.bunnies()")) == 3 and len(page.evaluate("_uni4.swans()")) == 3
         # another theme: the valley cleans up after itself; and back again
         page.evaluate("pickTheme('savanna')")

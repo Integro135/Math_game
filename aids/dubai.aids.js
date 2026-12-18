@@ -1,5 +1,5 @@
 /* ── Dubai aid variant — helicopter number line + a crystal vault ───────────
-   For the Dubai background (backgrounds/dubai3.bg.js, the 🏙️ theme, sets
+   For the Dubai background (backgrounds/legacy/dubai/dubai3.bg.js, the 🏙️ theme, sets
    aids:'dubai' — see backgrounds/README.md).
    A helicopter flies the number line (golden shimmer trail, warm amber
    fireworks like the Burj shows), and the counting jar is a frosted glass

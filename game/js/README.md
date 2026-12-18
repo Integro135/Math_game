@@ -491,6 +491,9 @@ This is the largest file and owns nearly all gameplay state and logic.
 - Registry init: `window.BACKGROUNDS`, `window.AIDS(.variants/.current)`,
   `window.EXERCISES.types`.
 - **`_injectScript(src,onload)`** — the queued tag-injection primitive.
+- **`_bgFile(name)`** — where a scene module lives: `backgrounds/<folder>/<name>.bg.js`, the folder
+  being the pack's name without its version digit (`space4` → `backgrounds/space/`). The one place that
+  knows the layout of `backgrounds/`; `tests/test_layout.py` mirrors the rule.
 - **`applySkin(skin)`** — swaps the skin `<link href>`.
 - **`loadAids(name)`** — injects an aid variant, then `applyAidsVariant()`.
 - **`loadJarStage(onReady)`** — injects `aids/jar_stage.js` once.

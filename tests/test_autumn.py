@@ -1,12 +1,26 @@
-"""The AUTUMN background (backgrounds/autumn.bg.js, the 🍂 theme): a golden grove
+"""The AUTUMN background (backgrounds/autumn/autumn.bg.js, the 🍂 theme): a golden grove
 with falling leaves, sea squills, snails on the ground and up the trunks, a
-hedgehog, storks and the first rain. The scene tests run on the standalone
+family of rabbits, a hedgehog, storks and the first rain. The scene tests run on the standalone
 autumn.html harness (window._aut hooks); the last class opens the real game."""
 from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-AUT = (Path(__file__).resolve().parent.parent / "backgrounds" / "autumn.html").as_uri()
+AUT = (Path(__file__).resolve().parent.parent / "backgrounds" / "autumn" / "autumn.html").as_uri()
+
+
+def _free_snail(page):
+    """A grown ground snail no rabbit is standing in front of (a rabbit takes
+    the tap when it is nearer the viewer)."""
+    return page.evaluate("""() => {
+        const b = _aut.bunnies(), s = _aut.snails();
+        for (let i = 0; i < s.length; i++){
+            if (s[i].kind !== 'ground' || s[i].baby) continue;
+            const p = _aut.snailXY(i);
+            if (b.every(q => Math.abs(q.x - p.x) > q.w + 30)) return i;
+        }
+        return 0;
+    }""")
 
 
 def _open(page):
@@ -110,7 +124,17 @@ class TestCreatures:
         _open(page)
         sn = page.evaluate("_aut.snails()")
         kinds = [s["kind"] for s in sn]
-        assert kinds.count("ground") == 4 and kinds.count("tree") == 2
+        assert kinds.count("ground") == 5 and kinds.count("tree") == 2      # four grown ones and a little one, two climbers
+        # the shells come in six colourways, and the ground ones do not all wear the same
+        assert page.evaluate("_aut.shells()") == 6
+        assert len({s["shell"] for s in sn if s["kind"] == "ground"}) >= 3
+        # a little one keeps close behind its mother (the second snail), in her colours
+        babies = [s for s in sn if s["baby"]]
+        assert len(babies) == 1 and babies[0]["s"] < sn[1]["s"] * 0.6 and babies[0]["shell"] == sn[1]["shell"]
+        assert abs(babies[0]["x"] - sn[1]["x"]) < 60 and abs(babies[0]["y"] - sn[1]["y"]) < 6
+        # a ladybird rides the first one's shell
+        assert sn[0]["bug"] == 0 and all(s["bug"] is None for s in sn[1:])
+        assert all(s["eyes"] == [1, 1] for s in sn), "both eye stalks are out"
         page.wait_for_timeout(1500)
         sn2 = page.evaluate("_aut.snails()")
         moved = sum(1 for a, b in zip(sn, sn2) if (a["x"], a["y"]) != (b["x"], b["y"]))
@@ -119,28 +143,49 @@ class TestCreatures:
 
     def test_tapping_a_snail_tucks_it_into_its_shell(self, page):
         _open(page)
-        xy = page.evaluate("_aut.snailXY(0)")
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)
+        i = _free_snail(page)
+        xy = page.evaluate(f"_aut.snailXY({i})")
         page.mouse.click(xy["x"], xy["y"])
         page.wait_for_function("_aut.taps().snail === 1", timeout=2_000)
-        page.wait_for_function("_aut.snails()[0].hide > 0.9", timeout=2_000)
-        page.wait_for_function("_aut.snails()[0].hide < 0.2", timeout=8_000)   # ...and peeks out again
+        # the eyes go in, then the head — and while it is still shut, ONE eye peeks out of the shell
+        page.wait_for_function(f"_aut.snails()[{i}].hide > 0.9 && _aut.snails()[{i}].eyes.every(e => e < 0.05)", timeout=2_000)
+        page.wait_for_function(f"_aut.snails()[{i}].hide > 0.9 && _aut.snails()[{i}].eyes[0] < 0.05 && _aut.snails()[{i}].eyes[1] > 0.4", timeout=4_000)
+        page.wait_for_function(f"_aut.snails()[{i}].hide < 0.2 && _aut.snails()[{i}].eyes.every(e => e > 0.9)", timeout=8_000)   # ...and out it comes again
+
+    def test_the_little_snail_follows_its_mother_in_and_the_ladybird_flies_off(self, page):
+        _open(page)
+        page.evaluate("_aut.snailTap(1)")                       # the mother
+        page.wait_for_function("_aut.snails()[1].hide > 0.9", timeout=2_000)
+        page.wait_for_function("_aut.snails().find(s => s.baby).hide > 0.9", timeout=2_000)
+        page.wait_for_function("_aut.snails().find(s => s.baby).hide < 0.2", timeout=8_000)
+        page.evaluate("_aut.snailTap(0)")                       # the one with the ladybird
+        page.wait_for_function("_aut.snails()[0].bug > 0.8", timeout=3_000)
+        page.wait_for_function("_aut.snails()[0].bug < 0.3", timeout=14_000)     # it comes back in a while
 
     def test_the_hedgehog_crosses_and_curls_up_when_tapped(self, page):
         _open(page)
-        page.evaluate("_aut.hogStart(0.5)")
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)
+        # it shares the foreground band with the rabbits, and whoever stands nearest
+        # the viewer takes a tap — so it sets out where the way ahead is clear of them
+        frac = page.evaluate("""() => {
+            const b = _aut.bunnies().map(q => q.dx), DW = _aut.layout().DW; let best = 0.5, gap = -1;
+            for (let f = 0.12; f <= 0.8; f += 0.04){ const g = Math.min(...b.map(v => Math.abs(v - (DW * f + 60)))); if (g > gap){ gap = g; best = f; } }
+            return best;
+        }""")
+        page.evaluate(f"_aut.hogStart({frac})")
         page.wait_for_timeout(300)
         h0 = page.evaluate("_aut.hog()")
         assert h0["on"] and h0["curl"] == 0
         page.wait_for_timeout(800)
         assert page.evaluate("_aut.hog().x") != h0["x"], "it trundles along"
-        # a bunny hopping across the hedgehog takes the tap (it sits in front), so
-        # aim again if one got in the way
-        for _ in range(5):
+        # (a rabbit may still hop across in front of it: aim again if one got in the way)
+        for _ in range(8):
             xy = page.evaluate("_aut.hogXY()")
             page.mouse.click(xy["x"], xy["y"])
             if page.evaluate("_aut.taps().hog") >= 1:
                 break
-            page.wait_for_timeout(400)
+            page.wait_for_timeout(500)
         page.wait_for_function("_aut.taps().hog === 1 && _aut.hog().curl > 0.9", timeout=2_000)
         page.wait_for_function("_aut.hog().curl < 0.2", timeout=8_000)
 
@@ -159,27 +204,74 @@ class TestCreatures:
         page.evaluate("_aut.setTod(0.9)")
         page.wait_for_function("_aut.bees().every(b => b.away > 0.9)", timeout=5_000)
 
-    def test_the_unicorn_valley_bunnies_hop_and_spring_when_tapped(self, page):
-        _open(page)
-        page.wait_for_function("_aut.bunnies().length === 3", timeout=TIMEOUT)
+    def test_a_doe_her_two_kits_and_a_loner_live_in_the_front_of_the_clearing(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setTod(0.36); _aut.setSpeed(0)")
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)
         b0 = page.evaluate("_aut.bunnies()")
-        assert [b["coat"] for b in b0] == ["honey", "lavender", "pink"]
+        assert [b["role"] for b in b0] == ["doe", "kit", "kit", "loner"]
+        assert [b["coat"] for b in b0][:3] == ["hazel", "russet", "fawn"] and b0[3]["coat"] in ("cocoa", "ash")
+        assert b0[0]["s"] > b0[3]["s"] > b0[1]["s"] > b0[2]["s"], "the doe is the biggest, the kits the smallest"
         H = page.evaluate("innerHeight")
-        assert all(H * 0.93 < b["y"] < H * 1.0 for b in b0), "they hop the foreground band"
-        page.wait_for_timeout(1500)
-        assert [b["x"] for b in page.evaluate("_aut.bunnies()")] != [b["x"] for b in b0], "they hop along"
-        for _ in range(4):                       # a moving target: aim, tap, check
-            i = page.evaluate("_aut.bunnies().findIndex(b => b.active && b.x > 40 && b.x < innerWidth - 40)")
-            if i < 0:
-                page.wait_for_timeout(500); continue
-            xy = page.evaluate(f"_aut.bunnyXY({i})")
+        assert all(H * 0.93 < b["y"] < H * 1.0 for b in b0), "they keep to the foreground band"
+        # bigger than any snail
+        sn = page.evaluate("_aut.snails()")
+        assert min(b["s"] * 76 for b in b0) > max(s["s"] * 50 for s in sn)
+        # they hop about on their own
+        page.evaluate("window.__bx = _aut.bunnies().map(b => b.dx)")
+        page.wait_for_function("_aut.bunnies().some((b, i) => Math.abs(b.dx - __bx[i]) > 30)", timeout=12_000)
+        # the kits scurry to stay behind their mother: send her four hops along and they follow
+        page.wait_for_function("!_aut.bunnies()[0].act && _aut.bunnies()[0].hops === 0", timeout=10_000)
+        d = page.evaluate("(() => { const b = _aut.bunnies()[0], d = b.dx < _aut.layout().DW / 2 ? 1 : -1; _aut.bunnyHop(0, 4, d); return d; })()")
+        page.wait_for_function("_aut.bunnies()[0].hops === 0 && _aut.bunnies()[0].hop === 0", timeout=8_000)
+        page.wait_for_function(f"(() => {{ const b = _aut.bunnies(), m = b[0]; return b.slice(1, 3).every(k => (m.dx - k.dx) * {d} > 20 && Math.abs(m.dx - k.dx) < 260); }})()", timeout=12_000)
+        # the signature: up on the hind legs for a look about, then a binky
+        page.wait_for_function("!_aut.bunnies()[3].act", timeout=8_000)
+        page.evaluate("_aut.bunnyAct(3, 'pose')")
+        page.wait_for_function("_aut.bunnies()[3].act === 'pose' && _aut.bunnies()[3].pose > 0.3", timeout=3_000)
+        page.wait_for_function("_aut.bunnies()[3].act === null && _aut.bunnies()[3].pose === 0", timeout=6_000)
+        assert errs == []
+
+    def test_a_tapped_rabbit_leaps_in_a_puff_of_leaves_and_the_others_look_up(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setTod(0.36); _aut.setSpeed(0)")
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)
+        page.wait_for_function("_aut.bunnies()[0].hops === 0 && !_aut.bunnies()[0].act", timeout=10_000)
+        falling = page.evaluate("_aut.leaves().falling")
+        for _ in range(4):                       # she may hop off between the aim and the tap
+            xy = page.evaluate("_aut.bunnyXY(0)")
             page.mouse.click(xy["x"], xy["y"])
             if page.evaluate("_aut.taps().bunny") > 0: break
+            page.wait_for_timeout(400)
         page.wait_for_function("_aut.taps().bunny >= 1", timeout=2_000)
-        page.wait_for_timeout(500)
-        assert [b["coat"] for b in page.evaluate("_aut.bunnies()")] != ["honey", "lavender", "pink"], "a new coat mid-spring"
+        b = page.evaluate("_aut.bunnies()")
+        assert "binky" in [q["act"] for q in b], "the tapped one leaps"
+        assert page.evaluate("_aut.leaves().falling") >= falling + 5, "leaves fly up from the carpet"
+        assert sum(1 for q in b if q["act"] == "pose") >= 1, "the others stand up to look"
+        page.wait_for_function("_aut.bunnies().every(q => q.act === null)", timeout=8_000)
+        assert errs == []
+
+    def test_the_rabbits_take_the_light_of_the_hour_and_sleep_in_a_huddle_at_night(self, page):
+        errs = _open(page)
+        page.evaluate("_aut.setTod(0.36); _aut.setSpeed(0)")
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)
+        page.wait_for_timeout(300)
+        noon = page.evaluate("_aut.bunnies().map(b => b.fur)")
+        assert all(f.startswith("rgb(") for f in noon)
         page.evaluate("_aut.setTod(0.9)")
-        page.wait_for_function("_aut.bunnies().every(b => b.filter.includes('brightness(0.5'))", timeout=3_000)
+        page.wait_for_function("_aut.bunnies().every(b => b.doze > 0.9)", timeout=25_000)
+        night = page.evaluate("_aut.bunnies()")
+        assert all(a["fur"] != n for a, n in zip(night, noon)), "moonlit coats"
+        assert all(abs(k["dx"] - night[0]["dx"]) < 160 for k in night[1:3]), "the kits sleep beside their mother"
+        assert all(b["hops"] == 0 and b["nibble"] < 0.1 for b in night)
+        # a tap wakes it — a leap, and then back to sleep in a while
+        xy = page.evaluate("_aut.bunnyXY(3)")
+        page.mouse.click(xy["x"], xy["y"])
+        page.wait_for_function("_aut.taps().bunny === 1 && _aut.bunnies()[3].doze < 0.3 && _aut.bunnies()[3].act === 'binky'", timeout=2_000)
+        # morning: everyone is up again
+        page.evaluate("_aut.setTod(0.2)")
+        page.wait_for_function("_aut.bunnies().every(b => b.doze < 0.1)", timeout=6_000)
+        assert errs == []
 
     def test_storks_cross_the_sky_and_a_mushroom_pops_on_the_ground(self, page):
         _open(page)
@@ -307,7 +399,7 @@ class TestFitAndLifecycle:
         # back to a wide window: the grove is re-planted
         page.set_viewport_size({"width": 1280, "height": 800})
         page.wait_for_function("!_aut.layout().narrow && _aut.trees().length === 6", timeout=5_000)
-        page.wait_for_function("_aut.bunnies().length === 3", timeout=5_000)
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=5_000)
         assert errs == []
 
     def test_restart_leaves_one_canvas_and_no_errors(self, page):
@@ -342,7 +434,7 @@ class TestInGame:
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert info["toggle"] == "🍂" and info["active"] == ["pickTheme('autumn')"] and info["rider"] == "🦔"
         assert info["stored"] == "autumn"
-        page.wait_for_function("_aut.bunnies().length === 3", timeout=TIMEOUT)   # the unicorn valley's guests
+        page.wait_for_function("_aut.bunnies().length === 4", timeout=TIMEOUT)   # the rabbits (the rig loads after the scene)
         # the theme toggle cycles through autumn and on to the next theme (whichever follows it in the list)
         page.evaluate("toggleTheme()")
         page.wait_for_function("!document.body.classList.contains('theme-autumn')", timeout=TIMEOUT)

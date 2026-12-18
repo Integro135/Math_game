@@ -4,7 +4,7 @@
    (a carried 1 flies up to the tens column), then tens. Wrong commits draw
    hint circles around the digits to add and open a private 0-20 number line.
 
-   Contract (see architecture.md §3.6, loaded by bg-loader.loadExercise):
+   Contract (see docs/architecture.md §3.6, loaded by bg-loader.loadExercise):
      window.EXERCISES.types.column_add = {
        mount({root, a, b, api}) → cleanup
      }

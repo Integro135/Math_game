@@ -1,4 +1,4 @@
-"""The REEF, painted again from scratch (backgrounds/reef4.bg.js, the 🐠 theme):
+"""The REEF, painted again from scratch (backgrounds/reef/reef4.bg.js, the 🐠 theme):
 a lush, deep reef — two coral masses framing a channel of sand, every colony
 painted with light and shade, sea fans and soft corals swaying, real reef fish.
 All of that richness is BAKED: the whole still picture is one opaque layer, the
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-REEF = (Path(__file__).resolve().parent.parent / "backgrounds" / "reef4.html").as_uri()
+REEF = (Path(__file__).resolve().parent.parent / "backgrounds" / "reef" / "reef4.html").as_uri()
 SAND = 800           # the sand line in design units
 
 
@@ -536,13 +536,13 @@ class TestInGame:
             stage: getComputedStyle(document.getElementById('stars-layer')).display,
             canvases: document.querySelectorAll('#stars-layer canvas').length,
             modules: Object.keys(window.BACKGROUNDS),
-            scripts: [...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/')),
+            scripts: [...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; }),
         })""")
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert "reef4" in info["modules"] and "reef3" not in info["modules"] and "reef2" not in info["modules"], "the older reefs are not loaded"
         for f in ("painted.js", "jelly.js"):
-            assert "reef_rigs/" + f in info["scripts"]
-        assert "savanna_rigs/kit.js" in info["scripts"]
+            assert "reef/rigs/" + f in info["scripts"]
+        assert "shared/kit.js" in info["scripts"]
         assert page.evaluate("_reef4.station().cleaner") is not None
         # another theme: the reef cleans up after itself; and back again
         page.evaluate("pickTheme('girls')")
@@ -560,7 +560,7 @@ class TestInGame:
         page.wait_for_function("!!window._reef4 && _reef4.ready() && _reef4.baked()", timeout=TIMEOUT)
         page.evaluate("_reef4.auto(false)")
         for s in ("painted.js", "painted2.js", "jelly.js"):
-            assert "reef_rigs/" + s in page.evaluate("[...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/'))")
+            assert "reef/rigs/" + s in page.evaluate("[...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; })")
         # the game card is not the reef: a tap on it (on a bare part of it — nothing of the game is pressed) never travels
         pt = page.evaluate("""(() => { const b = document.querySelector('.wrap').getBoundingClientRect();
             for (let y = b.top + 4; y < b.bottom - 2; y += 6) for (let x = b.left + 4; x < b.right - 2; x += 6){

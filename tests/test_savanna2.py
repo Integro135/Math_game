@@ -1,14 +1,14 @@
-"""The SAVANNA background, rebuilt from scratch (backgrounds/savanna2.bg.js, the
+"""The SAVANNA background, rebuilt from scratch (backgrounds/savanna/savanna2.bg.js, the
 🦁 theme): Pride Rock over the plain through a full day, the pride pacing the
 ledge, herds of zebra / ostrich / elephant / cheetah / giraffe / lioness
-crossing with their young — every animal a canvas rig from savanna_rigs/. The
+crossing with their young — every animal a canvas rig from savanna/rigs/. The
 scene tests run on the standalone savanna2.html harness (window._sav2 hooks);
 the last class opens the real game."""
 from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-SAV = (Path(__file__).resolve().parent.parent / "backgrounds" / "savanna2.html").as_uri()
+SAV = (Path(__file__).resolve().parent.parent / "backgrounds" / "savanna" / "savanna2.html").as_uri()
 PLAIN_Y = 722        # the foot of Pride Rock in design units: the pride stands above it, the herds below
 KINDS = {"zebra": "ZebraRig", "ostrich": "OstrichRig", "elephant": "ElephantRig",
          "cheetah": "CheetahRig", "giraffe": "GiraffeRig", "lioness": "LionessRig"}
@@ -207,13 +207,13 @@ class TestInGame:
             stage: getComputedStyle(document.getElementById('stars-layer')).display,
             canvases: document.querySelectorAll('#stars-layer canvas').length,
             modules: Object.keys(window.BACKGROUNDS),
-            scripts: [...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/')),
+            scripts: [...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; }),
             stored: localStorage.getItem('gameTheme'),
         })""")
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert "savanna2" in info["modules"] and "savanna" not in info["modules"], "the legacy scene is not loaded"
-        assert "savanna_rigs/kit.js" in info["scripts"] and "savanna_rigs/cats.js" in info["scripts"]
-        assert not any("savanna_animals/" in s for s in info["scripts"])
+        assert "shared/kit.js" in info["scripts"] and "savanna/rigs/cats.js" in info["scripts"]
+        assert not any("legacy/savanna/rigs/" in s for s in info["scripts"])
         assert info["stored"] == "savanna"
         # the pride keeps to the clear strip left of the exercise panel
         left = page.evaluate("document.querySelector('.wrap').getBoundingClientRect().left")

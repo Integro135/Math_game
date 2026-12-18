@@ -22,7 +22,7 @@ const _triGiven=r=>Math.min(9,Math.max(2,r-11));
    window.EXERCISES.types. When a game mode starts, bg-loader.loadExercisesFor
    injects exactly the files whose `modes` list includes that mode, and the
    pool recipes (problems.js) build the session from the registered types.
-   (architecture.md §3.6) */
+   (docs/architecture.md §3.6) */
 const EXERCISE_INDEX=[
   {file:'add',       modes:[0,5,10,20,'br','b20','mx']},
   {file:'sub',       modes:[5,10,20,'br','b20','mx']},
@@ -110,23 +110,9 @@ const DIFFICULTY_GROUPS=[
 /* ── Success-screen files (success_screens/<name>.js) ───────────────────────
    Listed files are injected dynamically at boot by bg-loader.js and register
    themselves into window.SUCCESS.styles — the per-answer celebration ROTATION
-   (see success_screens_spec.md). */
+   (see success_screens/success_screens_spec.md). */
 const SUCCESS_FILES=[
-  'success-bubble-pop',
-  'success-magic-wand',
-  'success-rocket-launch',
-  'success-princess-crown',
-  'success-butterfly-swarm',
-  'success-snow-sparkle',
-  'success-dolphin-splash',
-  'success-fireworks-show',
-  'success-confetti-cannon',
-  'success-shooting-stars',
-  'success-balloon-float',
-  'success-trophy-shine',
-  'success-paint-splash',
-  'success-music-notes',
-  'success-pinwheel-spin',
+  // 2026-12-18: the 15 oldest (bubble-pop … pinwheel-spin) were retired
   'success-firefly-dance',
   'success-ribbon-streamers',
   'success-phoenix-rising',
@@ -210,6 +196,37 @@ const SUCCESS_FILES=[
   'success-cotton-candy',
   'success-space-kitten',
   'success-giraffe-star',
+  // 2026-12-18: thirty more (two batches of 15), replacing the 15 retired
+  'success-dino-hatch',
+  'success-paper-boat',
+  'success-fairy-castle',
+  'success-pancake-flip',
+  'success-polar-cub-aurora',
+  'success-chameleon-colors',
+  'success-cocoon-butterfly',
+  'success-jack-in-box',
+  'success-elephant-rainbow',
+  'success-snowman-build',
+  'success-axolotl-smile',
+  'success-roller-coaster',
+  'success-magic-hat',
+  'success-sheep-jump',
+  'success-seal-balance',
+  'success-star-fishing',
+  'success-popcorn-pop',
+  'success-koi-pond',
+  'success-hamster-wheel',
+  'success-magic-carpet',
+  'success-sloth-hang',
+  'success-teapot-party',
+  'success-anglerfish-glow',
+  'success-wishing-well',
+  'success-tiger-cub',
+  'success-parrot-rainbow',
+  'success-bubble-bath',
+  'success-mouse-moon',
+  'success-kitten-piano',
+  'success-deer-meadow',
 ];
 
 /* ── Special reward screens (success_screens/<sub>/<name>.js) ────────────────

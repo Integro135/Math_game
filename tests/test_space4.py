@@ -1,4 +1,4 @@
-"""The SPACE background, repainted to be beautiful (backgrounds/space4.bg.js, the 🌌
+"""The SPACE background, repainted to be beautiful (backgrounds/space/space4.bg.js, the 🌌
 galaxy theme). The black hole is carried over unchanged from space2 (WebGL2 sky,
 the dust, the feeding frenzy). Between it and the moving layer lies THE DEEP SKY —
 a still painting on a canvas of its own (the Milky Way, nebulae, far galaxies,
@@ -13,7 +13,7 @@ import re
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-SPACE = (Path(__file__).resolve().parent.parent / "backgrounds" / "space4.html").as_uri()
+SPACE = (Path(__file__).resolve().parent.parent / "backgrounds" / "space" / "space4.html").as_uri()
 NIQQUD = re.compile(r"[\u0591-\u05C7]")
 
 # counts every 2-D canvas call per animation frame (installed before the scene loads)
@@ -73,7 +73,7 @@ CAT_VISIT = """async (o) => {
 
 
 def _ship_ready(page):
-    """The starship is a baked sprite sheet (backgrounds/space4.ship.js) the scene loads beside itself;
+    """The starship is a baked sprite sheet (backgrounds/space/space4.ship.js) the scene loads beside itself;
     it never comes before the sheet is in."""
     page.wait_for_function("_space4.ship().ready", timeout=15_000)
 

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira — ChibiWalker character · preview + sandbox</title>
+<!-- =====================================================================
+  mira.html — preview + sandbox for MIRA, a ChibiWalker character.
+
+  This page holds NO art. It loads the engine (chibi-walker.js, same folder) and her
+  character file (mira.chibi.js, same folder) and shows what she can do:
+    · the figure, large, on white, beside the reference picture (reference/mira.jpg)
+    · a strip where she walks or flies, both directions
+    · a button for every action (hearts, zap, jump, fly out) and for fly mode
+    · helpers: pose as drawn, face left, pause, show joints (the css pivots)
+  Works straight from the file system (file://): no fetch, no modules.
+  Everything about the art itself is documented at the top of mira.chibi.js.
+====================================================================== -->
+<style>
+  :root { --ink: #2a1a20; --soft: #7b6a72; --line: #eadfe3; --pink: #e2386f; --page: #faf5f6; --h: min(64vh, 600px); }
+  * { box-sizing: border-box; }
+  html { background: var(--page); }
+  body { margin: 0 auto; max-width: 1120px; padding: 28px 24px 56px; color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -.01em; }
+  h1 span { color: var(--pink); }
+  .lead { margin: 4px 0 22px; color: var(--soft); max-width: 70ch; }
+  h2 { margin: 30px 0 10px; font-size: 13px; letter-spacing: .09em; text-transform: uppercase; color: var(--soft); font-weight: 600; }
+  code { font: 13px/1.5 Consolas, "Cascadia Mono", Menlo, monospace; }
+
+  /* the figure beside the reference: both on white, drawn at the same size */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card figcaption { padding: 9px 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; }
+  .stage { height: calc(var(--h) * 1.21); padding-top: calc(var(--h) * .12); display: flex; justify-content: center; align-items: flex-start; overflow: hidden; background: #fff; }   /* headroom: the hearts rise above her */
+  .stage img { height: calc(var(--h) * 1.0588); width: auto; display: block; }      /* the picture's figure is 92.2% of its height … */
+  #big { height: var(--h); margin-top: calc(var(--h) * .0377); }                    /* … the svg's was 97.6%: same size, same top. (mira.chibi.js has since resized her head and body to rumi's proportions, so they no longer match part for part) */
+  #big.rest .chibi-svg * { animation: none !important; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 12px 0 0; }
+  .set { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .set > b { font-weight: 600; font-size: 13px; color: var(--soft); margin-right: 2px; }
+  button { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid #d9c9cf; background: #fff; color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--pink); color: var(--pink); }
+  button:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+  button.act { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600; }
+  button.act:hover { background: #c92a5e; color: #fff; }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* the strip she crosses */
+  #strip { position: relative; height: 330px; margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
+           background: linear-gradient(#fff 0 86%, #f3e9ec 86% 100%); }
+  .note { color: var(--soft); font-size: 13px; margin: 8px 2px 0; }
+  .warn { display: none; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #fff1d6; border: 1px solid #f0cf8a; }
+  pre { margin: 0; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: auto; font: 13px/1.55 Consolas, "Cascadia Mono", Menlo, monospace; }
+  @media (max-width: 720px) { .compare { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .lead::after { content: " (Your system asks for reduced motion; she only moves on this page because it is a motion sandbox.)"; } }
+</style>
+</head>
+<body>
+
+<h1><span>Mira</span> — ChibiWalker character</h1>
+<p class="lead">Preview and sandbox. Her art lives once, in <code>mira.chibi.js</code>; this page only loads it together with the engine,
+<code>chibi-walker.js</code>, and lets you try every mode and action. Click her anywhere for hearts and a random action.</p>
+<p class="warn" id="warn"></p>
+
+<h2>The figure beside the reference</h2>
+<div class="compare">
+  <figure class="card">
+    <div class="stage"><img src="reference/mira.jpg" alt="Reference picture of Mira: long pink hair in two tails, black tee, yellow skirt, black boots"></div>
+    <figcaption>mira.jpg — the reference picture</figcaption>
+  </figure>
+  <figure class="card">
+    <div class="stage"><div id="big"></div></div>
+    <figcaption>mira.chibi.js — live: <code>ChibiWalker.stand(el, { character: 'mira' })</code></figcaption>
+  </figure>
+</div>
+<div class="bar">
+  <div class="set"><b>Actions</b>
+    <button class="act" data-action="hearts">Hearts</button>
+    <button class="act" data-action="zap">Zap</button>
+    <button class="act" data-action="jump">Jump</button>
+    <button class="act" data-action="flyout">Fly out</button>
+    <button data-action="random">Random (like a click)</button>
+  </div>
+  <div class="set"><b>Big figure</b>
+    <button id="rest" aria-pressed="false">Pose as drawn</button>
+    <button id="flip" aria-pressed="false">Face left</button>
+    <button id="armup" aria-pressed="false">Raise the arm</button>
+  </div>
+  <div class="set"><b>Inspect</b>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <button id="joints" aria-pressed="false">Show joints</button>
+  </div>
+</div>
+
+<h2>Walking and flying</h2>
+<div class="bar">
+  <div class="set" id="modes"><b>Mode</b>
+    <button data-mode="walk" aria-pressed="true">Walk</button>
+    <button data-mode="fly" aria-pressed="false">Fly mode</button>
+  </div>
+  <div class="set" id="dirs"><b>Direction</b>
+    <button data-dir="both" aria-pressed="true">Both ways</button>
+    <button data-dir="ltr" aria-pressed="false">Left to right</button>
+    <button data-dir="rtl" aria-pressed="false">Right to left</button>
+  </div>
+</div>
+<div id="strip" aria-label="Mira crossing the strip"></div>
+<p class="note">The action buttons work on every Mira on the page, the one in the strip included. A fly-out ends that crossing; she comes back a moment later.
+In fly mode clicks are ignored, as in the game.</p>
+
+<h2>Using her in a background</h2>
+<pre>&lt;script src="backgrounds/characters/kpop/chibi-walker.js"&gt;&lt;/script&gt;
+
+ChibiWalker.patrol(sceneEl, { character: 'mira', height: '40%', bottom: '6%' });       // she walks by now and then
+ChibiWalker.patrol(sceneEl, { character: ['rumi', 'zoey', 'mira'] });                 // any of the three
+ChibiWalker.walk(sceneEl,   { character: 'mira', mode: 'fly', direction: 'rtl' });    // one flight across
+ChibiWalker.trigger('jump', 'mira');                                                  // an action, on her only</pre>
+<p class="note">The engine fetches <code>mira.chibi.js</code> by itself from its own folder the first time she is asked for; this page loads it with a script tag instead, so it also works before the file is moved there.</p>
+
+<script src="chibi-walker.js"></script>
+<script src="mira.chibi.js"></script>
+<script>
+(function () {
+  'use strict';
+  var big = document.getElementById('big'), strip = document.getElementById('strip'), warn = document.getElementById('warn');
+  function fail(msg) { warn.textContent = msg; warn.style.display = 'block'; }
+  if (!window.ChibiWalker) { fail('The engine did not load: chibi-walker.js'); return; }
+  if (!window.ChibiCharacters || !window.ChibiCharacters.mira) { fail('Her character file did not load: mira.chibi.js'); return; }
+
+  var state = { mode: 'walk', dir: 'both', flip: false, rest: false, armUp: false, paused: false, joints: false };
+  var standing = null, patrol = null;
+
+  function press(btn, on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  function $(id) { return document.getElementById(id); }
+
+  /* ---- the big figure: the engine's own element, standing where it is put ---- */
+  function makeBig() {
+    if (standing) standing.stop();
+    big.innerHTML = '';
+    if (ChibiWalker.stand) {
+      standing = ChibiWalker.stand(big, { character: 'mira', height: '100%', flip: state.flip });
+    } else {                                   // an engine without stand(): show her markup in the same wrapper classes
+      var w = document.createElement('div');
+      w.className = 'chibi-walker chibi-mira' + (state.flip ? ' chibi-flip' : '');
+      w.style.cssText = 'position:relative;height:100%;display:inline-block';
+      w.innerHTML = '<div class="chibi-act">' + ChibiCharacters.mira.svg + '</div>';
+      big.appendChild(w);
+      standing = { element: w, stop: function () { w.remove(); } };
+    }
+    applyArm();
+    drawJoints();
+  }
+  function applyArm() {
+    var act = standing && standing.element.querySelector('.chibi-act');
+    if (act) act.classList.toggle('chibi-arm-up', state.armUp);
+  }
+
+  /* ---- the strip: she keeps crossing ---- */
+  function runStrip() {
+    if (patrol) patrol.stop();
+    var fly = state.mode === 'fly';
+    patrol = ChibiWalker.patrol(strip, {
+      character: 'mira',
+      mode: state.mode,
+      direction: state.dir === 'rtl' ? 'rtl' : 'ltr',
+      alternate: state.dir === 'both',
+      height: fly ? '62%' : '86%',
+      bottom: fly ? '19%' : '7%',
+      duration: fly ? 5200 : 9500,
+      gapMin: 500, gapMax: 1200
+    });
+  }
+
+  /* ---- inspect: freeze everything / draw each pivot where the css puts it ---- */
+  function applyPause() {
+    if (!document.getAnimations) return;
+    document.getAnimations().forEach(function (a) { try { state.paused ? a.pause() : a.play(); } catch (e) {} });
+  }
+  var JOINTS = ['.arm-l', '.arm-r', '.leg-l', '.leg-r', '.mira-charm', '.mira-tail-l', '.mira-tail-r'];
+  function drawJoints() {
+    var old = document.querySelectorAll('.mira-joints');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+    if (!state.joints) return;
+    var svgs = document.querySelectorAll('.chibi-mira .chibi-svg'), NS = 'http://www.w3.org/2000/svg';
+    for (var s = 0; s < svgs.length; s++) {
+      var host = svgs[s].querySelector('g'), g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'mira-joints');
+      for (var k = 0; k < JOINTS.length; k++) {
+        var el = svgs[s].querySelector(JOINTS[k]);
+        if (!el) continue;
+        var b = el.getBBox(), o = getComputedStyle(el).transformOrigin.split(' ');
+        // the joint is in the part's own coordinates; the part sits in a mira-fit-* group (PROPORTIONS in mira.chibi.js): carry it into the wrapper's
+        var pt = svgs[s].createSVGPoint(); pt.x = b.x + parseFloat(o[0]); pt.y = b.y + parseFloat(o[1]);
+        pt = pt.matrixTransform(host.getCTM().inverse().multiply(el.parentNode.getCTM()));
+        var c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', pt.x.toFixed(1));
+        c.setAttribute('cy', pt.y.toFixed(1));
+        c.setAttribute('r', 7); c.setAttribute('fill', '#19e0ff'); c.setAttribute('stroke', '#04303a'); c.setAttribute('stroke-width', 2.5);
+        g.appendChild(c);
+      }
+      host.appendChild(g);
+    }
+  }
+
+  /* ---- buttons ---- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('button') : null;
+    if (!t) return;
+    if (t.dataset.action) { ChibiWalker.trigger(t.dataset.action, 'mira'); return; }
+    if (t.dataset.mode) {
+      state.mode = t.dataset.mode;
+      [].forEach.call(document.querySelectorAll('#modes button'), function (b) { press(b, b === t); });
+      runStrip(); return;
+    }
+    if (t.dataset.dir) {
+      state.dir = t.dataset.dir;
+      [].forEach.call(document.querySelectorAll('#dirs button'), function (b) { press(b, b === t); });
+      runStrip(); return;
+    }
+    if (t.id === 'rest')   { state.rest = !state.rest; press(t, state.rest); big.classList.toggle('rest', state.rest); }
+    if (t.id === 'flip')   { state.flip = !state.flip; press(t, state.flip); makeBig(); }
+    if (t.id === 'armup')  { state.armUp = !state.armUp; press(t, state.armUp); applyArm(); }
+    if (t.id === 'pause')  { state.paused = !state.paused; press(t, state.paused); applyPause(); }
+    if (t.id === 'joints') { state.joints = !state.joints; press(t, state.joints); drawJoints(); }
+  });
+
+  makeBig();
+  runStrip();
+})();
+</script>
+</body>
+</html>

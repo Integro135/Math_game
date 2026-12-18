@@ -181,7 +181,7 @@ renders, after the workbook page on equations (6 + __ = 14):
 
 It injects its own `<style id="pw-style">`; every element carries a stable
 `.pw-*` class that a skin may restyle (`unicorns.skin.css` does, for the light
-valley). `part_whole_dev.html` at the repo root is its standalone tester.
+valley). `dev/part_whole_dev.html` at the repo root is its standalone tester.
 
 ## 6. Adding a new variant
 

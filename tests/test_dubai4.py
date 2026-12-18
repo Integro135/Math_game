@@ -1,4 +1,4 @@
-"""The CITY, recreated (backgrounds/dubai4.bg.js, the 🏙️ dubai theme): the skyline
+"""The CITY, recreated (backgrounds/dubai/dubai4.bg.js, the 🏙️ dubai theme): the skyline
 across a WIDE BAY at the end of the day — a third of the frame is water now, with
 boats near and far and long reflections; a sky with clouds lit from below; towers
 that are not alike, wearing bands of coloured light after dark; palms close to
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from helpers import TIMEOUT
 
-CITY = (Path(__file__).resolve().parent.parent / "backgrounds" / "dubai4.html").as_uri()
+CITY = (Path(__file__).resolve().parent.parent / "backgrounds" / "dubai" / "dubai4.html").as_uri()
 HZ = 690             # the waterline, in design units (the design is 900 high)
 
 

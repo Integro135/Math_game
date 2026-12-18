@@ -19,7 +19,7 @@ There are two flavors of type:
   `mount()` function; the host only owns scoring, the aids and problem
   advancement.
 
-See `architecture.md` §3.6 for the canonical contract narrative.
+See `docs/architecture.md` §3.6 for the canonical contract narrative.
 
 ---
 

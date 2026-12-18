@@ -1,16 +1,16 @@
-"""The VOLCANO VALLEY, rebuilt from scratch (backgrounds/dinosaurs4.bg.js, the 🦕
+"""The VOLCANO VALLEY, rebuilt from scratch (backgrounds/dinosaurs/dinosaurs4.bg.js, the 🦕
 theme): the volcano on the right with its two shows (an eruption and a meteor
 shower), the lake and its long-necked swimmer, palms, a full day — and families
 of T-rex, raptors, brontosaurus, parasaurolophus, stegosaurus and triceratops
 crossing the valley, a pteranodon that drops an egg, and the baby that hatches
-from it; every one a canvas rig from dinosaur_rigs/. The scene tests run on the
+from it; every one a canvas rig from dinosaurs/rigs/. The scene tests run on the
 standalone dinosaurs4.html harness (window._dino4 hooks); the last class opens
 the real game."""
 from pathlib import Path
 import pytest
 from helpers import GAME_URL, TIMEOUT
 
-DINO = (Path(__file__).resolve().parent.parent / "backgrounds" / "dinosaurs4.html").as_uri()
+DINO = (Path(__file__).resolve().parent.parent / "backgrounds" / "dinosaurs" / "dinosaurs4.html").as_uri()
 KINDS = ["trex", "raptor", "bronto", "para", "stego", "trike"]
 PLAIN_Y = 722        # the cast's lanes start below this (design units)
 
@@ -286,14 +286,14 @@ class TestInGame:
             stage: getComputedStyle(document.getElementById('stars-layer')).display,
             canvases: document.querySelectorAll('#stars-layer canvas').length,
             modules: Object.keys(window.BACKGROUNDS),
-            scripts: [...document.scripts].map(s => (s.getAttribute('src') || '').split('/').slice(-2).join('/')),
+            scripts: [...document.scripts].flatMap(s => { const u = s.src || '', i = u.lastIndexOf('backgrounds/'); return i < 0 ? [u.split('/').slice(-2).join('/')] : [u.slice(i), u.slice(i + 12)]; }),
             wrapRight: document.querySelector('.wrap').getBoundingClientRect().right,
         })""")
         assert info["body"] and info["skin"] and info["stage"] == "block" and info["canvases"] == 1
         assert "dinosaurs4" in info["modules"] and "dinosaurs3" not in info["modules"], "the old valley is not loaded"
         for f in ("trex.js", "raptor.js", "bronto.js", "para.js", "stego.js", "trike.js", "ptero.js", "hatch.js"):
-            assert "dinosaur_rigs/" + f in info["scripts"]
-        assert "savanna_rigs/kit.js" in info["scripts"] and not any(s.startswith("dino_rigs/") for s in info["scripts"])
+            assert "dinosaurs/rigs/" + f in info["scripts"]
+        assert "shared/kit.js" in info["scripts"] and not any(s.startswith("legacy/dinosaurs/rigs/") for s in info["scripts"])
         # the game card hugs the left; the whole volcano stands clear of it
         lay = page.evaluate("_dino4.layout()"); V = lay["volcano"]
         assert lay["OX"] + (V["x"] - V["bw"]) * lay["S"] > info["wrapRight"], "the volcano's left foot is right of the card"

@@ -1,11 +1,11 @@
-"""The reef's CLEANING STATION (backgrounds/reef4.bg.js): a cleaner wrasse keeps a
+"""The reef's CLEANING STATION (backgrounds/reef/reef4.bg.js): a cleaner wrasse keeps a
 station on the left shelf; a spotty fish swims over, poses head-up, and the
 wrasse nibbles every spot off before it leaves; the neon sign on its post
 lights while a client is being cleaned. Runs on the standalone reef4.html."""
 from pathlib import Path
 from helpers import TIMEOUT
 
-REEF = (Path(__file__).resolve().parent.parent / "backgrounds" / "reef4.html").as_uri()
+REEF = (Path(__file__).resolve().parent.parent / "backgrounds" / "reef" / "reef4.html").as_uri()
 
 
 def _open(page):

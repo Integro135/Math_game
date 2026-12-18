@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zoey — chibi walker character (preview + sandbox)</title>
+<!--
+  =====================================================================
+  zoey.html  —  preview + sandbox for the walker character "zoey"
+  ---------------------------------------------------------------------
+  WHAT THIS PAGE IS
+    A page to LOOK at zoey and to try everything she can do. It holds NO art:
+    the figure lives once, in zoey.chibi.js (which also carries the full
+    documentation of the drawing: anatomy, draw order, palette, coordinates,
+    pivots, how to edit). The behaviour lives in the engine, chibi-walker.js
+    (rumi's file), which this page loads from this folder.
+
+      chibi-walker.js           the engine + rumi            (global ChibiWalker)
+      zoey.chibi.js             zoey's art and motion rules  (ChibiCharacters.zoey)
+      reference/zoey.jpg        the reference picture she was drawn after
+
+  WHAT IT SHOWS
+    1. The figure, large, on white, next to the reference picture: the
+       engine's standing figure (ChibiWalker.stand), so she steps on the spot,
+       blinks, pops hearts and answers a click. "Still" freezes her in the
+       drawn pose (for comparing). "Lay the reference over her" fades the
+       picture in on top. "Fly pose" holds the raised-arm pose of the fly mode.
+    2. A strip where she walks: one crossing either way, a patrol, and the
+       fly mode (rotated 90 degrees, head first: how the reef uses rumi).
+    3. A button for every action: hearts, lightning, jump, fly off; clicking
+       her does hearts + a random one, exactly as in the game.
+    4. Rumi next to her, for size and line weight.
+
+  HOW TO USE HER IN A SCENE (the same calls as for rumi; see chibi-walker.js)
+      ChibiWalker.walk(layer,   { character: 'zoey', height: '40%', bottom: '6%' });
+      ChibiWalker.patrol(layer, { character: ['rumi', 'zoey'], gapMin: 60000, gapMax: 180000 });
+      ChibiWalker.walk(layer,   { character: 'zoey', mode: 'fly', duration: 5200 });
+    The engine fetches zoey.chibi.js by itself the first time she is asked
+    for, from its own folder: keep the two files side by side.
+
+  Works straight from file:// — plain script tags, no build step, no fetch.
+  =====================================================================
+-->
+<style>
+  :root { --ink: #2a2233; --soft: #6b6377; --line: #e6dfe9; --teal: #1f9d97; --paper: #fbf8f4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: var(--ink); background: var(--paper); }
+  main { max-width: 1120px; margin: 0 auto; padding: 22px 18px 48px; }
+  h1 { font-size: 26px; margin: 0 0 2px; letter-spacing: .2px; }
+  h1 small { font-size: 14px; font-weight: 500; color: var(--soft); margin-left: 8px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--soft); margin: 30px 0 10px; }
+  p.lead { margin: 0 0 6px; color: var(--soft); max-width: 78ch; }
+  code { font: 13px/1.4 Consolas, "Cascadia Mono", monospace; background: #f1ecf3; padding: 1px 5px; border-radius: 4px; }
+  pre { font: 13px/1.55 Consolas, "Cascadia Mono", monospace; background: #2a2233; color: #f4eef7; padding: 14px 16px; border-radius: 10px; overflow: auto; margin: 0; }
+  pre i { color: #8fe0d8; font-style: normal; }
+
+  /* 1. figure beside the reference */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pane { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 14px; height: 620px; overflow: hidden; }
+  .pane > span { position: absolute; left: 12px; top: 9px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--soft); z-index: 2; }
+  .pane img { position: absolute; left: 50%; bottom: 4%; height: 88%; transform: translateX(-50%); }
+  /* the holder: ChibiWalker.stand() puts its own element (the figure's box) inside */
+  #figure { position: absolute; left: 50%; bottom: 4%; height: 88%; transform: translateX(-50%); }
+  #figure.still .chibi-svg * { animation: none !important; }
+  #figure.still .chibi-svg > path { display: none; }   /* the engine's hearts (added to the svg root): not while comparing */
+  /* the reference laid over her: placed by the art's own mapping (canvas = 1.402 * ref + (-50.5, 158.2), viewBox 20 140 560 930).
+     zoey.chibi.js has since resized her head and body to rumi's proportions (PROPORTIONS there), so the picture now lines up with her feet only */
+  #ghost { position: absolute; left: -12.589%; top: 1.957%; height: 96.482%; width: auto; bottom: auto; transform: none; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #ghost.on { opacity: .5; }
+
+  /* 2. the strip */
+  #stage { position: relative; height: 380px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+           background: linear-gradient(#eaf7f6 0, #f7fbf4 62%, #e9e1d2 62%, #e3d9c6 100%); }
+  #stage.sea { background: linear-gradient(#bfeaf2, #6cc3d8 55%, #2f8fb4); }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; align-items: center; }
+  .bar b { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--soft); margin-right: 2px; min-width: 64px; }
+  button { font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1.5px solid #cfc6d6; border-radius: 999px; padding: 6px 15px; cursor: pointer; }
+  button:hover { border-color: var(--teal); color: var(--teal); }
+  button:focus-visible { outline: 3px solid #8fe0d8; outline-offset: 2px; }
+  button.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+  #note { color: var(--soft); font-size: 13px; margin-left: 6px; }
+  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } .pane { height: 480px; } #stage { height: 300px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>zoey <small>chibi walker character · preview + sandbox</small></h1>
+  <p class="lead">Her art and motion rules are in <code>zoey.chibi.js</code>; the engine is rumi's <code>chibi-walker.js</code>.
+     Everything on this page is done with the engine's public calls, so what you see here is what a scene gets.</p>
+
+  <h2>1 · the figure and her reference</h2>
+  <div class="compare">
+    <div class="pane"><span>zoey.chibi.js</span>
+      <div id="figure"></div>
+    </div>
+    <div class="pane"><span>zoey.jpg (reference)</span><img src="reference/zoey.jpg" alt="the reference picture of zoey"></div>
+  </div>
+  <div class="bar">
+    <b>figure</b>
+    <button id="still" aria-pressed="false">still (the drawn pose)</button>
+    <button id="over" aria-pressed="false">lay the reference over her</button>
+    <button id="armup" aria-pressed="false">fly pose (arm-up)</button>
+  </div>
+
+  <h2>2 · walking, flying, actions</h2>
+  <div id="stage"></div>
+  <div class="bar">
+    <b>walk</b>
+    <button id="ltr">walk →</button>
+    <button id="rtl">← walk</button>
+    <button id="patrol" aria-pressed="false">patrol</button>
+    <button id="flyltr">fly →</button>
+    <button id="flyrtl">← fly</button>
+    <button id="rumi">rumi beside her</button>
+    <button id="clear">clear</button>
+  </div>
+  <div class="bar">
+    <b>actions</b>
+    <button id="hearts">hearts</button>
+    <button id="zap">zap</button>
+    <button id="jump">jump</button>
+    <button id="flyout">fly off</button>
+    <button id="random">random (= a click on her)</button>
+    <span id="note"></span>
+  </div>
+
+  <h2>3 · putting her in a scene</h2>
+<pre><i>// the engine fetches zoey.chibi.js by itself, from its own folder</i>
+ChibiWalker.walk(layer,   { character: 'zoey', height: '40%', bottom: '6%', duration: 11000 });
+ChibiWalker.patrol(layer, { character: ['rumi', 'zoey'], gapMin: 60000, gapMax: 180000 });
+ChibiWalker.walk(layer,   { character: 'zoey', mode: 'fly', duration: 5200 });   <i>// swims past, head first</i>
+ChibiWalker.trigger('jump', 'zoey');                                             <i>// zap | jump | flyout | hearts | random</i></pre>
+</main>
+
+<script src="chibi-walker.js"></script>
+<script src="zoey.chibi.js"></script>
+<script>
+(function () {
+  'use strict';
+  var W = window.ChibiWalker, stage = document.getElementById('stage'), note = document.getElementById('note');
+  var $ = function (id) { return document.getElementById(id); };
+  function say(t) { note.textContent = t || ''; }
+
+  /* ---- 1. the big figure: the engine's standing figure (steps in place, blinks, hearts, click actions) ---- */
+  var fig = $('figure');
+  var standing = W.stand(fig, { character: 'zoey', height: '100%' });
+  var wrap = standing.element, act = wrap.querySelector('.chibi-act');
+  var ghost = document.createElement('img');         // the reference, to lay over her (inside her box: see #ghost)
+  ghost.id = 'ghost'; ghost.src = 'reference/zoey.jpg'; ghost.alt = '';
+  wrap.appendChild(ghost);
+  function press(btn, on) { btn.setAttribute('aria-pressed', on); btn.classList.toggle('on', on); }
+  function toggle(btn, fn) { btn.addEventListener('click', function () { var on = btn.getAttribute('aria-pressed') !== 'true'; press(btn, on); fn(on); }); }
+  toggle($('still'), function (on) { fig.classList.toggle('still', on); });
+  toggle($('over'), function (on) { ghost.classList.toggle('on', on); if (on && !fig.classList.contains('still')) $('still').click(); });
+  toggle($('armup'), function (on) { act.classList.toggle('chibi-arm-up', on); });
+  // the engine raises and drops the same pose itself (fly-off): keep the button truthful
+  new MutationObserver(function () { press($('armup'), act.classList.contains('chibi-arm-up')); }).observe(act, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---- 2. the strip ---- */
+  var live = [], patrol = null;
+  function clear() { live.forEach(function (h) { h.stop(); }); live = []; if (patrol) { patrol.stop(); patrol = null; $('patrol').classList.remove('on'); $('patrol').setAttribute('aria-pressed', 'false'); } stage.classList.remove('sea'); say(''); }
+  function go(opts) {
+    stage.classList.toggle('sea', opts.mode === 'fly');
+    var h = W.walk(stage, Object.assign({ character: 'zoey', height: '74%', bottom: '5%', duration: 9000 }, opts));
+    live.push(h); say(h.character + (opts.mode === 'fly' ? ' flies ' : ' walks ') + (opts.direction === 'rtl' ? 'right to left' : 'left to right'));
+    return h;
+  }
+  $('ltr').onclick = function () { go({ direction: 'ltr' }); };
+  $('rtl').onclick = function () { go({ direction: 'rtl' }); };
+  $('flyltr').onclick = function () { go({ direction: 'ltr', mode: 'fly', height: '56%', bottom: '24%', duration: 5200 }); };
+  $('flyrtl').onclick = function () { go({ direction: 'rtl', mode: 'fly', height: '56%', bottom: '24%', duration: 5200 }); };
+  $('rumi').onclick = function () { go({ direction: 'ltr' }); var r = W.walk(stage, { character: 'rumi', height: '74%', bottom: '5%', duration: 9000, direction: 'ltr' }); live.push(r); r.animation.currentTime = 1100; say('zoey and rumi, same height setting'); };
+  toggle($('patrol'), function (on) {
+    if (patrol) { patrol.stop(); patrol = null; }
+    if (on) { stage.classList.remove('sea'); patrol = W.patrol(stage, { character: 'zoey', height: '74%', bottom: '5%', duration: 8000, gapMin: 1200, gapMax: 2600 }); say('patrol: crosses back and forth'); } else say('');
+  });
+  $('clear').onclick = clear;
+  ['hearts', 'zap', 'jump', 'flyout', 'random'].forEach(function (a) {
+    $(a).onclick = function () {
+      var n = W.trigger(a, 'zoey');
+      say(a + ' on ' + n + ' zoey' + (n > 1 ? 's' : ''));
+    };
+  });
+
+  /* hooks for automated checks */
+  window._zoey = { go: go, clear: clear, figure: wrap, stage: stage };
+  go({ direction: 'ltr' });
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@ equation cards it was built for (a + __ = c, TMA; c − __ = a, TM) woven into
   * the TEMPLATE — the whole on top, two parts below; every box judges itself
     (green / red), the matching exercise is written underneath;
   * the DRAWING — bars of 5 and circles of 1, tapped to colour the given part.
-Plus the standalone tester page (part_whole_dev.html) that shows all of it.
+Plus the standalone tester page (dev/part_whole_dev.html) that shows all of it.
 """
 import re
 from pathlib import Path
@@ -13,7 +13,7 @@ import pytest
 from helpers import *
 
 ROOT = Path(__file__).resolve().parent.parent
-DEV_URL = (ROOT / "part_whole_dev.html").as_uri()
+DEV_URL = (ROOT / "dev/part_whole_dev.html").as_uri()
 
 
 def _force(page, mode, prob_js):
@@ -408,7 +408,7 @@ class TestWholeAndPartsExercise:
 
 class TestTesterPage:
     def test_tester_boots_and_opens_the_board(self, page):
-        """part_whole_dev.html is the real game plus a sidebar: it boots on the
+        """dev/part_whole_dev.html is the real game plus a sidebar: it boots on the
         first equation card with the board already open."""
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -429,7 +429,7 @@ class TestTesterPage:
         """The tester is generated from index.html: every id, script and
         stylesheet of the game page must be present (keeps the copy honest)."""
         game = (ROOT / "index.html").read_text(encoding="utf-8")
-        dev = (ROOT / "part_whole_dev.html").read_text(encoding="utf-8")
+        dev = (ROOT / "dev/part_whole_dev.html").read_text(encoding="utf-8")
         for i in set(re.findall(r'\bid="([^"]+)"', game)):
             assert f'id="{i}"' in dev, f"tester lacks #{i}"
         for s in re.findall(r'<script src="([^"]+)"', game):

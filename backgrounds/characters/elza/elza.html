@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elza — hover-glide preview</title>
+<!--
+==========================================================================================
+ elza.html — "Elza": a winged ice-princess chibi, hand-built as layered inline SVG
+==========================================================================================
+
+ WHAT THIS IS
+   A standalone preview/authoring page for one game character. She does not walk: she
+   hovers in place on tiptoe, wings beating, cape billowing (the ice floe she stood on in
+   the reference picture was removed on 2026-12-18: she flies over the game's own ice).
+   Everything is plain inline SVG: closed, filled shapes with gradients and stacked
+   semi-transparent strokes for softness. No raster image, no SVG filter, no mask,
+   no blend modes, no script, no external resource. It opens from file:// as it is.
+
+ RELATED FILES
+   elza.jpg (repo root)              the reference picture this figure was traced from
+   backgrounds/characters/elza/elza.art.js      GENERATED from this file by backgrounds/characters/_mk_sister_art.py:
+                                     the figure cut into its rig layers, as strings, for the
+                                     canvas rig of backgrounds/aurora/rigs/people.js. That is how
+                                     she is in the game: the elder sister of the ice world
+                                     (aurora3.bg.js). Run the script again after ANY art edit here.
+   backgrounds/characters/kpop/rumi.html        sister character; same page layout and conventions
+   backgrounds/characters/kpop/chibi-walker.js  how rumi is wrapped for the game. Elza can be wrapped
+                                     the same way: see INTEGRATION at the end of this note.
+
+ CANVAS & COORDINATE SYSTEM
+   The svg element has viewBox="0 0 1000 1100". The canvas is transparent: the white comes
+   from the page CSS, so the same markup drops onto any game backdrop.
+   ALL path data is in REFERENCE-PIXEL space (elza.jpg is 378 x 529; a point measured on
+   the picture is the same number in a path). ONE wrapper maps that space to the canvas:
+       <g transform="translate(49.34,20.47) scale(2.03)">
+   so  canvas = reference * 2.03 + (49.34, 20.47).
+   Her body centre line (reference x = 222: neck, waist, standing toe) sits on canvas
+   x = 500. Hair top is at canvas y = 70, her standing toe at y = 822.
+   Lengths in the CSS below (translate px, the px transform-origin of .elza-body) are
+   in reference pixels too, because the animated groups live inside the wrapper.
+   Tight box for the game (canvas units, symmetric about x = 500, measured over the whole
+   animation with a margin):
+       viewBox="64 44 872 800"
+
+ FILL / STROKE CONVENTION
+   No outlines anywhere: form comes from gradients (ids "elza-…", userSpaceOnUse, in
+   reference pixels) and from soft bands. A soft band is ONE path in <defs>
+   (id "elza-sN") drawn two or three times through <use> with decreasing stroke-width
+   and increasing opacity: a blur without a filter. Where a band must fade out to a
+   point at its ends (the lights and shades of the hair rolls, the folds of the side
+   lock, the laps of the wing feathers) it is two or three nested filled spindles of
+   the same colour, widest and faintest first. "elza-fN" are shared radial fades
+   (colour to transparent) used by the soft ellipses (blush, nose, highlights).
+   Light comes from the upper right, so every form is lighter on the viewer's right.
+   Round caps/joins are inherited from <g class="elza-fig">.
+
+ DRAW ORDER (back to front)
+   0  .elza-shadow    a soft ground shadow under her toe (preview only)
+   .elza-body         everything that hovers:
+   1    .elza-wing-r    far wing (pale, hazy)
+   2    .elza-wing-l    near wing (three rows of feathers, pink to lavender-violet)
+   3    .elza-cape      the wind-blown sweep (SMIL morph)
+   4    .leg-l, .leg-r  raised leg / standing leg (tops hidden by the skirt)
+   5    .arm-r          far arm, then .elza-cape-strip (cape hanging on her far side)
+   6    .elza-skirt     skirt + .elza-frost (ferns)
+   7    .elza-bodice    bodice + .elza-pleats
+   8    .arm-l          near arm
+   9    .elza-collar    nape hair, neck, cape collar, gold clasp
+   10   .elza-braid     plait over the shoulder
+   11   .elza-head      ear, face, hair shadows on the face, cheeks/nose/mouth, lids,
+                        hair, brows, then .chibi-eyes (both open eyes, lashes included)
+                        and .elza-eyes-closed (the shut eyes used by the blink)
+   12 .elza-snow      preview-only sparkles (outside .elza-body)
+
+ ANIMATION (always on; all loops are endless)
+   "-l" / "-r" always mean the VIEWER's left / right.
+   class          pivot (reference px)   CSS origin            keyframes       what it does
+   .elza-body     (222,330)              222px 330px           elzaHover 3.2s  bob +-1.5 ref px (3 canvas px), tilt +-0.65deg
+   .elza-wing-l   (186,180) blade        fill-box 97.9% 68.3%   elzaFlapL 0.6s  flap -9deg..+12deg
+   .elza-wing-r   (254,192) blade        fill-box 3.2% 85.4%    elzaFlapR 0.6s  flap +9deg..-12deg, 0.14s out of phase
+   .arm-l         (205,192) shoulder     fill-box 88.1% 4.9%    elzaArmL 2.4s   sway +-4deg
+   .arm-r         (251,207) shoulder     fill-box 6.6% 7.9%     elzaArmR 2.4s   sway +-4deg, offset
+   .leg-l         (176,332) under skirt  fill-box 82.4% 3.0%    elzaKick 1.6s   the raised leg kicks -5deg..+7deg
+   .leg-r         (214,346) under skirt  fill-box 61.3% 5.2%    elzaStand 3.2s  standing leg, +-0.8deg
+   .elza-skirt    (228,222) waist        fill-box 88.2% 0.7%    elzaSkirt 2.6s  hem sways +-1.2deg
+   .elza-braid    (252,165) under jaw    fill-box 46.8% 2.8%    elzaBraid 2.2s  plait swings +-2.5deg
+   .chibi-eyes    eye line y = 124       fill-box 50.8% 56.3%   elzaBlink 4.2s  the open eyes squash, then hide for an instant
+   .elza-eyes-closed  none               (opacity only)        elzaLids 4.2s   shut-eye art (lash arcs), shown only in that instant;
+                  its markup carries opacity="0", so without this rule it simply never shows and a
+                  walker's own .chibi-eyes squash still works on the open eyes
+   .elza-shadow   own centre             fill-box 50% 50%      elzaShadow 3.2s the preview shadow breathes with the hover
+   .elza-flake    own centre             fill-box 50% 50%      elzaSnow        sparkles drift up and fade
+   .elza-cape     no CSS: five paths in <defs> (elza-cape-body, -top, -fold, -lobe,
+                  -sheen) each carry a SMIL <animate attributeName="d"> with 9 key shapes
+                  (a wave travelling from the shoulder to the tip, 2.6s). The fill, the
+                  clip (elza-cape-clip) and every shading band reuse those paths through
+                  <use>, so rim and folds billow with the cloth. Key shape 0 is the
+                  traced pose. The key shapes were computed; to change the billow, edit
+                  all 9 values of an <animate> consistently (same commands, same count).
+   The fill-box percentages are the pivot expressed in each group's own bounding box:
+   if you change a group's outline, recompute them ((pivot - bbox.min) / bbox.size).
+   .elza-body uses a px origin because its bounding box breathes with wings and cape.
+   Joints never open: every limb root is covered by the piece drawn after it (skirt
+   over leg tops, collar over the near shoulder, cape strip over the far shoulder,
+   jaw over the plait's top, hair and collar over the wing roots).
+
+ COLOUR PALETTE (sampled from elza.jpg)
+   skin        #fdc4c4  shade #e4a0aa  rim #cf7f8e  blush #f77f98  nose #ea6f88
+   hair        cream #fdf3e1 / #f9e9d0  mid #efd7b9  golden shade #cda584  deep #af8565  warm hollow #ebaf82
+               (warm pale cream blonde: no pink, no grey; plait and nape use the same family)
+   brows       #bd8259 / #a36a48
+   eyes        iris #4b92b0 > #2b6c8b > #0a2030, glow #a2e6f4, lash #14070a
+   mouth       #7d0c24 > #c5304c, tongue #da4b66
+   cape        #95449d  dark #371a4c  rim #ee8fe2  collar #b946ae  clasp #f3a468
+   dress       bodice #8cc0e2 / #5683bd  skirt #7388d0 > #a9defd  ferns #b4bcf4
+   sleeves     #c3c8f7  tights #a9b1e2  slippers #3d6cbc > #669ee0 > #b8d8f9
+   wings       pink #fbbfd5  lavender #c692d8  violet #9d78c8  far wing #fbdce8
+   ice         facets #3a7fd3 … #c6eafc  frost #f4fbff  top #f7fbff
+
+ EDITING — QUICK MAP
+   Each layer starts with a banner comment ("0. ICE FLOE", "11. HEAD", …).
+   Face likeness lives in group .elza-head: eye whites, irises (radialGradient
+   elza-irisl / elza-irisr), pupils and the lash shapes are inside .chibi-eyes.
+   To recolour: gradients are all in the <defs> at the top of the figure, named after
+   the part (elza-skin, elza-hair, elza-l1…l3 (left hair rolls), elza-quiff, elza-r1/r2,
+   elza-cape, elza-skirt, elza-bodice, elza-wl1/wl2/wl3 (near wing rows), elza-wr1 (far wing)…).
+   To move a whole part, wrap or edit its group; never add a second wrapper transform.
+
+ INTEGRATION (for the game)
+   1. Copy the inner markup of the wrapper group (the <defs> block and <g class="elza-fig">)
+      into an svg element with one of the tight viewBoxes above, keeping the wrapper
+      <g transform="translate(49.34,20.47) scale(2.03)"> around it.
+   2. Copy the CSS between "RIG" and "END RIG" below. Every selector is scoped under
+      .elza-fig, so it cannot collide with rumi's limb rules; the keyframes are all
+      named elza…. The SMIL cape needs nothing.
+   3. Size that svg by height (the tight box is about 1.09 as wide as tall).
+      To face the other way use scaleX(-1) on a parent element, as chibi-walker.js does.
+   4. There is no ground in this file: she simply hovers. Drop .elza-shadow (the preview's
+      ground shadow) when the game draws its own.
+   5. Blink: .chibi-eyes (open eyes) and .elza-eyes-closed (shut-eye art) run as a pair,
+      elzaBlink + elzaLids. If a walker drives .chibi-eyes with its own animation, also
+      give .elza-eyes-closed  animation:none  (it then stays hidden by its opacity="0"),
+      or the lash arcs would flash over the open eyes.
+   PREVIEW-ONLY: the page CSS (html, body, svg rules), the group .elza-snow and
+   its elzaSnow keyframes, and .elza-shadow with its elzaShadow keyframes.
+   There is intentionally no prefers-reduced-motion rule: the character always moves.
+
+ PROVENANCE
+   Traced by hand (measured points, splines through them) from elza.jpg; no auto-tracer.
+   The shapes were emitted by a small authoring script that is not part of the repo;
+   this file is the source of truth and is meant to be edited directly.
+==========================================================================================
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #ffffff; }
+  body { display: flex; align-items: center; justify-content: center; }
+  svg { height: 96vh; max-width: 96vw; aspect-ratio: 10 / 11; display: block; }
+
+  /* ===== RIG (copy to the game) ===== */
+  .elza-fig .elza-wing-l, .elza-fig .elza-wing-r, .elza-fig .arm-l, .elza-fig .arm-r, .elza-fig .leg-l, .elza-fig .leg-r,
+  .elza-fig .elza-skirt, .elza-fig .elza-braid, .elza-fig .chibi-eyes, .elza-fig .elza-shadow, .elza-fig .elza-flake { transform-box: fill-box; }
+  .elza-fig .elza-body   { transform-origin: 222px 330px;  animation: elzaHover 3.2s ease-in-out infinite; }
+  .elza-fig .elza-wing-l { transform-origin: 97.9% 68.3%;  animation: elzaFlapL .6s ease-in-out infinite; }
+  .elza-fig .elza-wing-r { transform-origin: 3.2% 85.4%;   animation: elzaFlapR .6s ease-in-out -.14s infinite; }
+  .elza-fig .arm-l       { transform-origin: 88.1% 4.9%;   animation: elzaArmL 2.4s ease-in-out infinite; }
+  .elza-fig .arm-r       { transform-origin: 6.6% 7.9%;    animation: elzaArmR 2.4s ease-in-out -.5s infinite; }
+  .elza-fig .leg-l       { transform-origin: 82.4% 3.0%;   animation: elzaKick 1.6s ease-in-out infinite; }
+  .elza-fig .leg-r       { transform-origin: 61.3% 5.2%;   animation: elzaStand 3.2s ease-in-out infinite; }
+  .elza-fig .elza-skirt  { transform-origin: 88.2% 0.7%;   animation: elzaSkirt 2.6s ease-in-out infinite; }
+  .elza-fig .elza-braid  { transform-origin: 46.8% 2.8%;   animation: elzaBraid 2.2s ease-in-out infinite; }
+  .elza-fig .chibi-eyes  { transform-origin: 50.8% 56.3%;  animation: elzaBlink 4.2s infinite; }
+  @keyframes elzaHover { 0%, 100% { transform: translateY(1.4px) rotate(-.6deg); } 50% { transform: translateY(-1.6px) rotate(.7deg); } }
+  @keyframes elzaFlapL { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(12deg); } }
+  @keyframes elzaFlapR { 0%, 100% { transform: rotate(9deg); }  50% { transform: rotate(-12deg); } }
+  @keyframes elzaArmL  { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes elzaArmR  { 0%, 100% { transform: rotate(4deg); }  50% { transform: rotate(-4deg); } }
+  @keyframes elzaKick  { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+  @keyframes elzaStand { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
+  @keyframes elzaSkirt { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.2deg); } }
+  @keyframes elzaBraid { 0%, 100% { transform: rotate(2.5deg); } 50% { transform: rotate(-2.5deg); } }
+  /* blink: the open eyes squash, vanish for an instant while the shut-eye art shows, then open again */
+  .elza-fig .elza-eyes-closed { animation: elzaLids 4.2s infinite; }
+  @keyframes elzaBlink { 0%, 93%, 100% { transform: scaleY(1); opacity: 1; } 95.2% { transform: scaleY(.2); opacity: 1; }
+                         95.3%, 97.5% { transform: scaleY(.2); opacity: 0; } 97.6% { transform: scaleY(.2); opacity: 1; } }
+  @keyframes elzaLids  { 0%, 95.2% { opacity: 0; } 95.3%, 97.5% { opacity: 1; } 97.6%, 100% { opacity: 0; } }
+  /* ===== END RIG ===== */
+
+  /* preview only: snow sparkles drifting up and off */
+  .elza-fig .elza-flake { transform-origin: 50% 50%; opacity: 0; animation: elzaSnow 4.6s linear infinite; }
+  .elza-fig .elza-flake:nth-child(2) { animation-delay: -.6s; }
+  .elza-fig .elza-flake:nth-child(3) { animation-delay: -1.2s; }
+  .elza-fig .elza-flake:nth-child(4) { animation-delay: -1.8s; }
+  .elza-fig .elza-flake:nth-child(5) { animation-delay: -2.4s; }
+  .elza-fig .elza-flake:nth-child(6) { animation-delay: -3s; }
+  .elza-fig .elza-flake:nth-child(7) { animation-delay: -3.5s; }
+  .elza-fig .elza-flake:nth-child(8) { animation-delay: -4.1s; }
+  /* preview only: her shadow on the ground breathes with the hover */
+  .elza-fig .elza-shadow { transform-origin: 50% 50%; animation: elzaShadow 3.2s ease-in-out infinite; }
+  @keyframes elzaShadow { 0%, 100% { transform: scale(.9); opacity: .8; } 50% { transform: scale(1.04); opacity: 1; } }
+  @keyframes elzaSnow { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 15% { opacity: 1; } 70% { opacity: .9; }
+                        100% { transform: translate(-16px, -70px) scale(1); opacity: 0; } }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1000 1100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Elza, a winged ice princess, hovering">
+<g transform="translate(49.34,20.47) scale(2.03)">
+<defs>
+<radialGradient id="elza-f0" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#7f97d6" stop-opacity="0.6"/><stop offset="50%" stop-color="#7f97d6" stop-opacity="0.42"/><stop offset="100%" stop-color="#7f97d6" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-wr1" gradientUnits="userSpaceOnUse" x1="256" y1="196" x2="318" y2="110"><stop offset="0%" stop-color="#f8cddf"/><stop offset="40%" stop-color="#fbdce8" stop-opacity="0.92"/><stop offset="75%" stop-color="#fde9f0" stop-opacity="0.72"/><stop offset="100%" stop-color="#fff4f7" stop-opacity="0.42"/></linearGradient>
+<path id="elza-s4" fill="none" d="M318.6 122.6C316.3 124.5 309.8 129.4 305 134S294.8 144.7 290 150S278.3 163.3 276 166"/>
+<path id="elza-s5" fill="none" d="M317.8 125C315.5 126.9 309 131.8 304.2 136.4S294 147.1 289.2 152.4S277.5 165.7 275.2 168.4"/>
+<path id="elza-s6" fill="none" d="M313.4 148.4C311.2 150 304.6 154.4 300 158S290.7 166 286 170S274.3 180 272 182"/>
+<path id="elza-s7" fill="none" d="M312.6 150.8C310.4 152.4 303.8 156.8 299.2 160.4S289.9 168.4 285.2 172.4S273.5 182.4 271.2 184.4"/>
+<path id="elza-s8" fill="none" d="M300.6 172.6C298.7 173.7 292.9 176.6 289 179S280.8 184.5 277 187S267.8 192.8 266 194"/>
+<path id="elza-s9" fill="none" d="M299.8 175C297.9 176.1 292.1 179 288.2 181.4S280 186.9 276.2 189.4S267 195.2 265.2 196.4"/>
+<path id="elza-s10" fill="none" d="M281.6 195C280.2 195.4 275.9 196.8 273 197.6S265.5 199.3 264 199.6"/>
+<path id="elza-s11" fill="none" d="M280.8 197.4C279.4 197.8 275.1 199.2 272.2 200S264.7 201.7 263.2 202"/>
+<path id="elza-s12" fill="none" d="M258 180C259.8 177 264.8 168.1 269 162S278.2 149.8 283 143.6S293.3 130.5 298 125S308.8 113 311 110.6"/>
+<linearGradient id="elza-wl1" gradientUnits="userSpaceOnUse" x1="62" y1="96" x2="150" y2="206"><stop offset="0%" stop-color="#fdd5e2"/><stop offset="28%" stop-color="#fbbfd5"/><stop offset="52%" stop-color="#f3acd2"/><stop offset="76%" stop-color="#d99cd6"/><stop offset="100%" stop-color="#b98cd6"/></linearGradient>
+<path id="elza-s13" fill="none" d="M93.2 122.6C92.9 123.7 91.6 127 91.6 129.2S92.4 133.6 93.4 135.6S97.4 141.2 97.4 141.2S96.3 144.3 96.2 146.2S96.1 150.5 96.8 152.6S99 156.7 100.4 158.6S105.4 164 105.4 164S105.1 167.3 105.4 169.2S106.3 173.3 107.4 175.2S111.4 179.7 112.2 180.6"/>
+<path id="elza-s14" fill="none" d="M112.8 181.2C113.8 181.9 119 185.6 119 185.6S119.5 188.7 120.4 190.2S122.7 193.5 124.4 194.8S128.1 197.4 130.4 198.2S138 199.6 138 199.6S139.5 202.5 141 203.8S144.8 206.6 147 207.4S151.9 208.7 154.4 208.6S160.7 206.9 162 206.6"/>
+<linearGradient id="elza-wl2" gradientUnits="userSpaceOnUse" x1="96" y1="118" x2="176" y2="200"><stop offset="0%" stop-color="#f8b6d7"/><stop offset="35%" stop-color="#e7a5d8"/><stop offset="70%" stop-color="#c692d8"/><stop offset="100%" stop-color="#a984d0"/></linearGradient>
+<path id="elza-s15" fill="none" d="M96.9 120.1C96.6 121.2 95.3 124.5 95.3 126.7S96.1 131.1 97.1 133.1S101.1 138.7 101.1 138.7S100 141.8 99.9 143.7S99.8 148 100.5 150.1S102.7 154.2 104.1 156.1S109.1 161.5 109.1 161.5S108.8 164.8 109.1 166.7S110 170.8 111.1 172.7S114.1 176.5 115.9 178.1S122.1 182.5 122.1 182.5S122.6 185.6 123.5 187.1S125.8 190.4 127.5 191.7S131.2 194.3 133.5 195.1S141.1 196.5 141.1 196.5S142.6 199.4 144.1 200.7S147.9 203.5 150.1 204.3S155 205.6 157.5 205.5S163.8 203.8 165.1 203.5"/>
+<path id="elza-s16" fill="none" d="M123.4 138.6C123.4 139.6 122.9 142.7 123.4 144.6S125.2 148.6 126.4 150.2S130.8 154.2 130.8 154.2S130.4 156.9 130.8 158.6S132.2 162.5 133.4 164.2S136.5 167.4 138.2 168.6S143.8 171.6 143.8 171.6S144.5 174.7 145.4 176.2S147.7 179.4 149.4 180.6S153.2 183 155.4 183.6S162.4 184.2 162.4 184.2S164.2 186.8 165.8 187.6S170.8 188.8 171.8 189"/>
+<linearGradient id="elza-wl3" gradientUnits="userSpaceOnUse" x1="126" y1="132" x2="186" y2="188"><stop offset="0%" stop-color="#dea0da"/><stop offset="50%" stop-color="#bd8cd4"/><stop offset="100%" stop-color="#9d78c8"/></linearGradient>
+<path id="elza-s17" fill="none" d="M127.1 136.1C127.1 137.1 126.6 140.2 127.1 142.1S128.9 146.1 130.1 147.7S134.5 151.7 134.5 151.7S134.1 154.4 134.5 156.1S135.9 160 137.1 161.7S140.2 164.9 141.9 166.1S147.5 169.1 147.5 169.1S148.2 172.2 149.1 173.7S151.4 176.9 153.1 178.1S156.9 180.5 159.1 181.1S166.1 181.7 166.1 181.7S167.9 184.3 169.5 185.1S174.5 186.3 175.5 186.5"/>
+<path id="elza-s18" fill="none" d="M64 96C66.7 97.7 74 102.6 80 106.2S93 113.5 100 117.4S114.7 125.4 122 129.8S137.7 139.4 144 143.8S157.3 154.3 160 156.4"/>
+<path id="elza-cape-body" d="M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S20.5 236.3 20.5 236.3S25.7 236.8 28.6 236.6S34.9 235.5 38 235.2S44.2 234.7 47 235S52.5 235.9 55 236.8S59.7 238.9 62 240.4S66.5 243.6 68.6 245.6S72.8 250.1 74.6 252.6S78.1 257.8 79.6 260.6S82.4 266.5 83.6 269.6S85.8 275.9 87 279S89.4 285.3 90.8 288S93.7 293.2 95.6 295.4S99.9 299.6 102.4 301.2S107.6 304.2 110.4 305.2S116.1 307.2 119 307.4S124.5 307.7 128 306.6S135 303.8 140 301S151.3 294.8 158 290S173 278.7 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S20.5 236.3 20.5 236.3S25.7 236.8 28.6 236.6S34.9 235.5 38 235.2S44.2 234.7 47 235S52.5 235.9 55 236.8S59.7 238.9 62 240.4S66.5 243.6 68.6 245.6S72.8 250.1 74.6 252.6S78.1 257.8 79.6 260.6S82.4 266.5 83.6 269.6S85.8 275.9 87 279S89.4 285.3 90.8 288S93.7 293.2 95.6 295.4S99.9 299.6 102.4 301.2S107.6 304.2 110.4 305.2S116.1 307.2 119 307.4S124.5 307.7 128 306.6S135 303.8 140 301S151.3 294.8 158 290S173 278.7 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.4S161.3 215.1 157.9 216.6S151.2 219.3 147.8 220.3S141.1 221.9 137.8 222.3S131.2 222.8 127.9 222.6S121.3 221.8 118 221.1S111.5 219.3 108.2 218.1S101.7 215.1 98.5 213.6S91.9 210.4 88.6 209.1S81.9 206.5 78.6 205.4S71.8 203.5 68.4 202.8S61.3 201.4 58 201.1S51.9 200.8 49 201.2S43.4 202.4 40.9 203.7S36.1 206.7 34.1 208.8S30.3 213.6 28.6 216.3S25 222.2 23.5 224.7S19.4 231.4 19.4 231.4S24.6 231.8 27.5 231.8S34 231.3 37.2 231.5S43.6 232.1 46.5 232.9S52.3 235 54.9 236.3S59.8 239.4 62.2 241.2S66.8 244.9 69 247.1S73.4 251.8 75.3 254.4S78.9 259.6 80.5 262.4S83.4 268.3 84.7 271.3S87 277.5 88.3 280.5S90.8 286.6 92.2 289.4S95.1 294.5 97.1 296.7S101.5 301 103.9 302.6S109.1 305.5 111.8 306.5S117.3 308.3 120.1 308.4S125.3 308.4 128.6 307.1S135.1 303.9 140 301S151 294.6 157.7 289.7S172.9 278.6 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.4S161.3 215.1 157.9 216.4S151.1 218.9 147.7 219.7S140.9 221 137.6 221.3S130.9 221.5 127.6 221.3S121 220.5 117.8 219.9S111.3 218.5 108.1 217.6S101.8 215.3 98.6 214.2S92.2 212 89 211S82.5 209.2 79.2 208.4S72.5 206.8 69.1 206S61.9 204.4 58.6 203.9S52.3 202.7 49.4 202.7S43.5 202.8 40.9 203.6S35.9 205.6 33.7 207.2S29.8 211.2 27.9 213.5S24.3 218.6 22.7 220.8S18.4 226.9 18.4 226.9S23.8 228.2 26.9 228.8S33.7 229.7 37 230.6S43.7 232.6 46.8 234S52.7 237 55.4 238.7S60.5 242.4 62.9 244.3S67.7 248 69.9 250.2S74.4 254.8 76.4 257.2S80.1 262.3 81.8 265S84.8 270.6 86.2 273.5S88.6 279.6 89.9 282.5S92.6 288.4 94 291.1S96.9 296.2 98.8 298.3S103 302.3 105.3 303.8S110.2 306.5 112.7 307.3S117.9 308.8 120.5 308.7S125.3 308.4 128.5 307S134.6 303.4 139.4 300.5S150.6 294.2 157.4 289.5S172.9 278.6 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.4 209.6 168 211.6S161.3 215.3 157.9 216.6S151.1 218.9 147.7 219.6S140.8 220.6 137.5 220.7S130.7 220.5 127.3 220.1S120.7 218.9 117.4 218.2S110.9 216.7 107.8 215.9S101.5 213.9 98.3 213.1S92.1 211.6 89 211S82.8 210.2 79.6 209.9S73.1 209.3 69.7 208.9S62.7 208 59.5 207.6S53.2 206.6 50.2 206.4S44.2 206.1 41.6 206.6S36.4 207.9 34.2 209.1S30 212.3 28.1 214.2S24.2 218.5 22.6 220.3S18.1 225.3 18.1 225.3S23.7 228 27 229.3S34.1 231.6 37.5 233S44.4 235.9 47.6 237.5S53.6 240.8 56.3 242.5S61.2 246 63.7 247.8S68.5 251.1 70.7 253.1S75.2 257.2 77.2 259.5S81 264.2 82.7 266.8S85.8 272.2 87.1 275S89.7 280.9 91 283.8S93.7 289.6 95.2 292.1S97.9 297.1 99.7 299.1S103.6 302.9 105.8 304.3S110.3 306.6 112.7 307.3S117.5 308.4 120 308.3S124.6 307.7 127.7 306.3S133.8 302.7 138.7 299.8S150.4 294 157.3 289.3S172.9 278.6 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.4 209.7 168.1 211.8S161.4 215.7 158 217S151.2 219.5 147.8 220.1S140.9 221 137.5 220.9S130.6 220.3 127.2 219.6S120.4 217.9 117.1 217S110.5 214.9 107.3 213.9S101 211.6 97.8 210.8S91.7 209.4 88.6 209.1S82.5 209 79.4 209.1S73.2 209.6 69.9 209.8S63.2 210.1 60 210.2S53.9 210.1 51 210.2S45.2 210.4 42.5 210.9S37.4 212.2 35.1 213.4S30.9 216.4 28.9 218S25 221.8 23.2 223.5S18.6 227.7 18.6 227.7S24.5 231.4 27.8 233S35 236 38.5 237.4S45.4 240.2 48.4 241.5S54.3 244.2 56.9 245.6S61.7 248.3 64.1 249.7S68.8 252.3 71 254S75.4 257.7 77.3 259.8S81 264.2 82.7 266.8S85.7 272.1 87.1 274.9S89.6 280.8 90.9 283.6S93.6 289.4 95 291.9S97.6 296.8 99.3 298.7S103 302.3 105.1 303.6S109.4 305.7 111.7 306.3S116.3 307.4 118.8 307.3S123.5 306.7 126.7 305.4S133.1 302.1 138.2 299.4S150.4 294 157.4 289.4S172.9 278.6 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.4 209.8 168.1 211.9S161.5 216 158.1 217.5S151.4 220.1 148 220.9S141.1 221.9 137.7 221.8S130.8 221.1 127.4 220.3S120.5 218.2 117.1 216.9S110.4 214.2 107.1 212.9S100.6 209.8 97.4 208.7S91.1 206.8 88 206.4S81.9 206.2 78.8 206.4S72.7 207.4 69.5 208S63 209.4 60 210S54.2 211.1 51.4 211.8S45.8 213.1 43.2 214S38.2 216.1 36 217.6S31.9 221 30 222.8S26 226.7 24.3 228.4S19.7 232.5 19.7 232.5S25.6 236.3 28.9 237.8S36 240.1 39.3 241.1S45.9 242.8 48.9 243.6S54.5 245.2 57 246S61.6 247.8 63.9 248.8S68.5 251 70.6 252.5S74.8 256 76.7 258.1S80.2 262.4 81.8 264.9S84.6 270.4 86 273.2S88.4 279.2 89.6 282.1S92.2 288 93.5 290.6S96.1 295.5 97.8 297.4S101.5 300.9 103.5 302.2S107.9 304.4 110.3 305.1S115.1 306.3 117.8 306.3S122.7 306 126.1 304.9S133 302 138.3 299.4S150.7 294.3 157.7 289.7S172.9 278.6 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.4 209.7 168.1 211.8S161.5 216 158.1 217.6S151.5 220.6 148.1 221.4S141.3 222.8 137.9 222.8S131.1 222.3 127.6 221.6S120.8 219.4 117.4 218.1S110.5 215 107.2 213.3S100.5 209.6 97.3 208.1S90.8 205.3 87.6 204.5S81.3 203.5 78.2 203.5S71.9 204.1 68.8 204.7S62.3 206.4 59.4 207.3S53.7 209.1 51 210.3S45.7 212.7 43.2 214.1S38.5 217.3 36.4 219.2S32.5 223.4 30.6 225.6S26.8 230.3 25.2 232.2S20.7 237.1 20.7 237.1S26.4 240 29.5 240.8S36.3 241.7 39.5 242S45.8 242.3 48.7 242.6S54.1 243.1 56.5 243.7S61 244.8 63.2 245.8S67.6 247.9 69.7 249.4S73.8 253 75.6 255.2S79 259.8 80.5 262.4S83.2 268 84.5 271S86.8 277.2 88 280.2S90.4 286.3 91.7 288.9S94.4 293.8 96.1 295.9S99.9 299.6 102.1 301S106.8 303.4 109.3 304.2S114.5 305.8 117.4 305.9S122.7 306 126.2 305S133.5 302.4 138.8 299.9S151.1 294.6 158 290S173 278.7 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.4 209.6 168 211.7S161.4 215.8 158.1 217.4S151.4 220.5 148.1 221.5S141.4 223.2 138 223.4S131.3 223.4 127.9 222.8S121.1 221 117.7 219.8S110.9 216.8 107.6 215S100.8 211 97.5 209.2S90.9 205.7 87.6 204.5S81.1 202.4 77.8 202S71.4 201.5 68.2 201.8S61.6 202.8 58.6 203.6S52.9 205.3 50.2 206.6S44.9 209.3 42.6 211.1S38 215 35.9 217.3S32.2 222.3 30.4 224.8S26.9 230.4 25.3 232.7S21 238.6 21 238.6S26.4 240.2 29.4 240.3S35.9 239.8 39 239.6S45.1 239 47.9 239S53.2 239.3 55.7 239.8S60.2 241.2 62.4 242.3S66.8 244.8 68.9 246.6S72.9 250.6 74.7 252.9S78.1 257.8 79.6 260.6S82.3 266.4 83.5 269.5S85.7 275.8 86.9 278.9S89.2 285.1 90.6 287.8S93.3 292.9 95.2 295S99.3 299 101.7 300.5S106.7 303.3 109.4 304.3S114.9 306.1 117.9 306.4S123.4 306.7 127 305.7S134.3 303.2 139.5 300.6S151.4 294.9 158.1 290.1S173 278.7 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z;M206 190C203.2 188.2 200 193.9 197 195.5S191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S20.5 236.3 20.5 236.3S25.7 236.8 28.6 236.6S34.9 235.5 38 235.2S44.2 234.7 47 235S52.5 235.9 55 236.8S59.7 238.9 62 240.4S66.5 243.6 68.6 245.6S72.8 250.1 74.6 252.6S78.1 257.8 79.6 260.6S82.4 266.5 83.6 269.6S85.8 275.9 87 279S89.4 285.3 90.8 288S93.7 293.2 95.6 295.4S99.9 299.6 102.4 301.2S107.6 304.2 110.4 305.2S116.1 307.2 119 307.4S124.5 307.7 128 306.6S135 303.8 140 301S151.3 294.8 158 290S173 278.7 180 272S194.7 257.3 200 250S209.7 235.3 212 228S215 212.3 214 206S208.8 191.8 206 190Z"/></path>
+<path id="elza-cape-top" fill="none" d="M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S21.2 235.2 20.5 236.3"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S21.2 235.2 20.5 236.3;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.4S161.3 215.1 157.9 216.6S151.2 219.3 147.8 220.3S141.1 221.9 137.8 222.3S131.2 222.8 127.9 222.6S121.3 221.8 118 221.1S111.5 219.3 108.2 218.1S101.7 215.1 98.5 213.6S91.9 210.4 88.6 209.1S81.9 206.5 78.6 205.4S71.8 203.5 68.4 202.8S61.3 201.4 58 201.1S51.9 200.8 49 201.2S43.4 202.4 40.9 203.7S36.1 206.7 34.1 208.8S30.3 213.6 28.6 216.3S25 222.2 23.5 224.7S20.1 230.3 19.4 231.4;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.4S161.3 215.1 157.9 216.4S151.1 218.9 147.7 219.7S140.9 221 137.6 221.3S130.9 221.5 127.6 221.3S121 220.5 117.8 219.9S111.3 218.5 108.1 217.6S101.8 215.3 98.6 214.2S92.2 212 89 211S82.5 209.2 79.2 208.4S72.5 206.8 69.1 206S61.9 204.4 58.6 203.9S52.3 202.7 49.4 202.7S43.5 202.8 40.9 203.6S35.9 205.6 33.7 207.2S29.8 211.2 27.9 213.5S24.3 218.6 22.7 220.8S19.1 225.9 18.4 226.9;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.4 209.6 168 211.6S161.3 215.3 157.9 216.6S151.1 218.9 147.7 219.6S140.8 220.6 137.5 220.7S130.7 220.5 127.3 220.1S120.7 218.9 117.4 218.2S110.9 216.7 107.8 215.9S101.5 213.9 98.3 213.1S92.1 211.6 89 211S82.8 210.2 79.6 209.9S73.1 209.3 69.7 208.9S62.7 208 59.5 207.6S53.2 206.6 50.2 206.4S44.2 206.1 41.6 206.6S36.4 207.9 34.2 209.1S30 212.3 28.1 214.2S24.2 218.5 22.6 220.3S18.8 224.5 18.1 225.3;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.4 209.7 168.1 211.8S161.4 215.7 158 217S151.2 219.5 147.8 220.1S140.9 221 137.5 220.9S130.6 220.3 127.2 219.6S120.4 217.9 117.1 217S110.5 214.9 107.3 213.9S101 211.6 97.8 210.8S91.7 209.4 88.6 209.1S82.5 209 79.4 209.1S73.2 209.6 69.9 209.8S63.2 210.1 60 210.2S53.9 210.1 51 210.2S45.2 210.4 42.5 210.9S37.4 212.2 35.1 213.4S30.9 216.4 28.9 218S25 221.8 23.2 223.5S19.4 227 18.6 227.7;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.4 209.8 168.1 211.9S161.5 216 158.1 217.5S151.4 220.1 148 220.9S141.1 221.9 137.7 221.8S130.8 221.1 127.4 220.3S120.5 218.2 117.1 216.9S110.4 214.2 107.1 212.9S100.6 209.8 97.4 208.7S91.1 206.8 88 206.4S81.9 206.2 78.8 206.4S72.7 207.4 69.5 208S63 209.4 60 210S54.2 211.1 51.4 211.8S45.8 213.1 43.2 214S38.2 216.1 36 217.6S31.9 221 30 222.8S26 226.7 24.3 228.4S20.4 231.8 19.7 232.5;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.4 209.7 168.1 211.8S161.5 216 158.1 217.6S151.5 220.6 148.1 221.4S141.3 222.8 137.9 222.8S131.1 222.3 127.6 221.6S120.8 219.4 117.4 218.1S110.5 215 107.2 213.3S100.5 209.6 97.3 208.1S90.8 205.3 87.6 204.5S81.3 203.5 78.2 203.5S71.9 204.1 68.8 204.7S62.3 206.4 59.4 207.3S53.7 209.1 51 210.3S45.7 212.7 43.2 214.1S38.5 217.3 36.4 219.2S32.5 223.4 30.6 225.6S26.8 230.3 25.2 232.2S21.4 236.2 20.7 237.1;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.4 209.6 168 211.7S161.4 215.8 158.1 217.4S151.4 220.5 148.1 221.5S141.4 223.2 138 223.4S131.3 223.4 127.9 222.8S121.1 221 117.7 219.8S110.9 216.8 107.6 215S100.8 211 97.5 209.2S90.9 205.7 87.6 204.5S81.1 202.4 77.8 202S71.4 201.5 68.2 201.8S61.6 202.8 58.6 203.6S52.9 205.3 50.2 206.6S44.9 209.3 42.6 211.1S38 215 35.9 217.3S32.2 222.3 30.4 224.8S26.9 230.4 25.3 232.7S21.7 237.6 21 238.6;M197 195.5C195.5 196.2 191.2 198 188 199.6S181.3 203 178 205S171.3 209.5 168 211.5S161.3 215.4 158 217S151.3 220 148 221S141.3 222.8 138 223.2S131.3 223.6 128 223.2S121.3 222 118 221S111.3 218.6 108 217S101.3 213.3 98 211.5S91.3 207.8 88 206.4S81.3 203.7 78 202.8S71.3 201.3 68 201S61.1 200.7 58 201S52.1 201.8 49.4 202.8S44 205.1 41.6 206.8S37 210.6 35 213S31.3 218.2 29.6 221S26.1 227 24.6 229.6S21.2 235.2 20.5 236.3"/></path>
+<path id="elza-cape-fold" fill="none" d="M36 228.6C38.7 227.6 46 223.9 52 222.6S65.3 220.5 72 221S85 223.6 92 225.6S106.3 230.9 114 233S130.3 237.5 138 238S156.3 236.3 160 236"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M36 228.6C38.7 227.6 46 223.9 52 222.6S65.3 220.5 72 221S85 223.6 92 225.6S106.3 230.9 114 233S130.3 237.5 138 238S156.3 236.3 160 236;M35.1 224.6C37.9 224.1 45.5 221.8 51.8 221.5S65.7 222.1 72.5 223.2S85.6 226.4 92.6 228.1S106.6 231.9 114.1 233.4S130.2 236.8 137.8 237.1S156.2 235.9 159.9 235.7;M34.8 223.2C37.7 223.3 45.8 222.9 52.2 223.5S66.4 225.5 73.2 226.5S86.1 228.5 92.9 229.5S106.4 231.4 113.9 232.5S129.9 235.6 137.6 236.1S156.2 235.6 159.9 235.6;M35.3 225.3C38.2 225.6 46.6 226.7 53 227.3S67.1 228.6 73.7 228.8S86.1 228.7 92.8 229S106.1 229.7 113.5 230.7S129.7 234.7 137.5 235.5S156.2 235.7 159.9 235.8;M36.2 229.6C39.2 229.8 47.5 230.8 53.8 230.7S67.3 229.6 73.8 229S85.7 226.8 92.3 226.9S105.6 227.7 113.2 229.2S129.7 234.5 137.5 235.7S156.3 236.1 160 236.1;M37.1 233.7C39.9 233.3 48 233 54 231.8S67 228 73.3 226.7S85.1 224 91.7 224.4S105.4 226.7 113.1 228.7S129.8 235.3 137.7 236.6S156.4 236.5 160.1 236.5;M37.4 235C40.1 234.2 47.7 231.8 53.6 229.9S66.2 224.7 72.6 223.5S84.6 221.9 91.4 223S105.5 227.2 113.3 229.7S130.1 236.5 137.9 237.6S156.4 236.8 160.1 236.6;M37 232.9C39.6 231.8 46.9 228 52.8 226.1S65.6 221.5 72 221.1S84.6 221.7 91.5 223.5S105.9 229 113.7 231.4S130.3 237.4 138 238.2S156.4 236.7 160.1 236.4;M36 228.6C38.7 227.6 46 223.9 52 222.6S65.3 220.5 72 221S85 223.6 92 225.6S106.3 230.9 114 233S130.3 237.5 138 238S156.3 236.3 160 236"/></path>
+<path id="elza-cape-lobe" fill="none" d="M62 241C63.5 242.7 68.1 247.1 71 251S77 259.8 79.6 264.6S84 275.2 86.6 280S91.6 290 95 293.6S105 300.3 107 301.6"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M62 241C63.5 242.7 68.1 247.1 71 251S77 259.8 79.6 264.6S84 275.2 86.6 280S91.6 290 95 293.6S105 300.3 107 301.6;M62.2 241.8C63.7 243.6 68.5 248.4 71.5 252.5S77.8 261.4 80.5 266.2S85.2 276.7 87.8 281.4S93.1 291.4 96.5 295S106.5 301.6 108.5 302.9;M62.9 244.8C64.5 246.6 69.4 251.4 72.6 255.4S79.1 264 81.9 268.7S86.8 278.8 89.5 283.4S94.9 293.1 98.2 296.5S107.7 302.7 109.6 303.9;M63.7 248.3C65.3 249.9 70.3 254.3 73.5 258S80.1 266.1 83 270.6S88 280.3 90.7 284.8S96 294.1 99.2 297.3S107.9 302.9 109.7 304;M64.1 250.2C65.7 251.7 70.7 255.5 73.8 258.9S80.2 266.4 83 270.7S88 280.3 90.6 284.7S95.7 293.9 98.7 297S107.1 302.1 108.7 303.2;M64 249.4C65.5 250.8 70.3 254.1 73.3 257.4S79.4 264.8 82.1 269.1S86.9 278.8 89.4 283.3S94.3 292.5 97.2 295.6S105.6 300.8 107.3 301.8;M63.3 246.4C64.7 247.7 69.3 251.1 72.2 254.5S78.2 262.1 80.7 266.6S85.2 276.7 87.7 281.3S92.4 290.8 95.5 294.1S104.4 299.7 106.1 300.8;M62.4 242.9C63.9 244.4 68.4 248.2 71.3 251.8S77.1 260.1 79.7 264.8S84.1 275.2 86.5 279.9S91.3 289.8 94.6 293.2S104.1 299.5 106 300.7;M62 241C63.5 242.7 68.1 247.1 71 251S77 259.8 79.6 264.6S84 275.2 86.6 280S91.6 290 95 293.6S105 300.3 107 301.6"/></path>
+<path id="elza-cape-sheen" fill="none" d="M42 214C44.2 213.3 50.3 210.3 55 209.6S64.8 208.9 70 209.6S83.3 213.3 86 214"><animate attributeName="d" dur="2.6s" repeatCount="indefinite" values="M42 214C44.2 213.3 50.3 210.3 55 209.6S64.8 208.9 70 209.6S83.3 213.3 86 214;M41.3 211C43.6 210.6 50 209 54.9 209.1S65.2 210.3 70.4 211.6S83.9 215.9 86.6 216.7;M41.3 211C43.7 211 50.4 210.9 55.4 211.5S65.9 213.7 71.2 214.9S84.4 218.2 87.1 218.9;M42 214C44.4 214.2 51.3 214.8 56.3 215.3S66.6 216.9 71.7 217.5S84.6 218.9 87.1 219.2;M43 218.3C45.3 218.3 52.1 218.4 56.9 218.4S66.9 218.1 71.8 218S84.3 217.5 86.8 217.5;M43.6 221.4C45.9 221 52.4 219.7 57 218.8S66.6 216.7 71.4 216S83.7 214.9 86.2 214.7;M43.6 221.4C45.8 220.6 52 217.9 56.5 216.5S65.8 213.4 70.7 212.7S83.2 212.6 85.7 212.6;M42.9 218.3C45.1 217.4 51.1 214 55.7 212.6S65.1 210.1 70.1 210.1S83 211.9 85.6 212.3;M42 214C44.2 213.3 50.3 210.3 55 209.6S64.8 208.9 70 209.6S83.3 213.3 86 214"/></path>
+<clipPath id="elza-cape-clip"><use href="#elza-cape-body"/></clipPath>
+<linearGradient id="elza-cape" gradientUnits="userSpaceOnUse" x1="24" y1="0" x2="214" y2="0"><stop offset="0%" stop-color="#8d4494"/><stop offset="30%" stop-color="#95449d"/><stop offset="46%" stop-color="#8a429a"/><stop offset="58%" stop-color="#743a8a"/><stop offset="70%" stop-color="#592e74"/><stop offset="82%" stop-color="#44235b"/><stop offset="100%" stop-color="#371a4c"/></linearGradient>
+<linearGradient id="elza-caperim" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="204" y2="0"><stop offset="0%" stop-color="#e884dc" stop-opacity="0"/><stop offset="12%" stop-color="#e884dc" stop-opacity="0.55"/><stop offset="30%" stop-color="#ee8fe2"/><stop offset="80%" stop-color="#e27fd8"/><stop offset="100%" stop-color="#c765c2" stop-opacity="0.7"/></linearGradient>
+<linearGradient id="elza-calfl" gradientUnits="userSpaceOnUse" x1="164" y1="0" x2="178" y2="0"><stop offset="0%" stop-color="#7f8fd4"/><stop offset="45%" stop-color="#98a7e2"/><stop offset="80%" stop-color="#b3bff0"/><stop offset="100%" stop-color="#a3b0e8"/></linearGradient>
+<linearGradient id="elza-shoel" gradientUnits="userSpaceOnUse" x1="158" y1="345" x2="171" y2="368"><stop offset="0%" stop-color="#6f95da"/><stop offset="40%" stop-color="#5a82cd"/><stop offset="80%" stop-color="#4a72be"/><stop offset="100%" stop-color="#4169b4"/></linearGradient>
+<path id="elza-s19" fill="none" d="M159.6 346C159.5 347.5 159 352 159.2 355S160.1 361.4 160.8 364S163.1 369.3 163.6 370.4"/>
+<path id="elza-s20" fill="none" d="M167.4 347C167.6 348.3 168.6 352.3 168.8 355S168.8 361.7 168.8 363"/>
+<linearGradient id="elza-tights" gradientUnits="userSpaceOnUse" x1="205" y1="0" x2="222" y2="0"><stop offset="0%" stop-color="#9aa5d8"/><stop offset="30%" stop-color="#b4bbe8"/><stop offset="65%" stop-color="#dcdcf7"/><stop offset="100%" stop-color="#c6c8f0"/></linearGradient>
+<radialGradient id="elza-f1" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f5f1fd" stop-opacity="0.6"/><stop offset="100%" stop-color="#f5f1fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-tightsh" gradientUnits="userSpaceOnUse" x1="0" y1="355" x2="0" y2="373"><stop offset="0%" stop-color="#7c88c4" stop-opacity="0.9"/><stop offset="45%" stop-color="#8c96ce" stop-opacity="0.7"/><stop offset="100%" stop-color="#a9aee0" stop-opacity="0"/></linearGradient>
+<path id="elza-s21" fill="none" d="M206.6 358C206.6 359.3 206.5 363.5 206.8 366S208.1 371.8 208.4 373"/>
+<linearGradient id="elza-shoer" gradientUnits="userSpaceOnUse" x1="199" y1="388" x2="220" y2="376"><stop offset="0%" stop-color="#3d6cbc"/><stop offset="26%" stop-color="#4c7fc8"/><stop offset="46%" stop-color="#669ee0"/><stop offset="64%" stop-color="#92bef2"/><stop offset="100%" stop-color="#b8d8f9"/></linearGradient>
+<path id="elza-s22" fill="none" d="M198.6 376.6C198.9 377.5 199.6 380.3 200.6 382S203.3 385.2 204.4 386.6S206 389.5 207.2 390.6S210.9 392.6 211.6 393"/>
+<radialGradient id="elza-f2" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#3f6cba" stop-opacity="0.5"/><stop offset="100%" stop-color="#3f6cba" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-sleever" gradientUnits="userSpaceOnUse" x1="262" y1="232" x2="274" y2="212"><stop offset="0%" stop-color="#a39fe0"/><stop offset="40%" stop-color="#b9b7ee"/><stop offset="75%" stop-color="#cfd0f7"/><stop offset="100%" stop-color="#e2e4fc"/></linearGradient>
+<path id="elza-s23" fill="none" d="M258 222.6C259 223.4 261.9 226 264 227.6S268.7 231.1 270.6 232.4S274.8 234.9 275.6 235.4"/>
+<linearGradient id="elza-handr" gradientUnits="userSpaceOnUse" x1="280" y1="244" x2="294" y2="232"><stop offset="0%" stop-color="#eeacb3"/><stop offset="50%" stop-color="#f8c2c0"/><stop offset="100%" stop-color="#fed6d0"/></linearGradient>
+<path id="elza-s24" fill="none" d="M283.6 241.6C284.4 241.9 286.9 242.8 288.4 243.2S291.9 243.7 292.6 243.8"/>
+<linearGradient id="elza-strip" gradientUnits="userSpaceOnUse" x1="241" y1="0" x2="259" y2="0"><stop offset="0%" stop-color="#2f1646"/><stop offset="30%" stop-color="#4a2866"/><stop offset="62%" stop-color="#643779"/><stop offset="85%" stop-color="#7c4290"/><stop offset="100%" stop-color="#a557b6"/></linearGradient>
+<linearGradient id="elza-skirt" gradientUnits="userSpaceOnUse" x1="120" y1="0" x2="243" y2="0"><stop offset="0%" stop-color="#7388d0"/><stop offset="22%" stop-color="#6c8dd0"/><stop offset="45%" stop-color="#6b9bd5"/><stop offset="64%" stop-color="#79aee1"/><stop offset="82%" stop-color="#90c5f1"/><stop offset="100%" stop-color="#a9defd"/></linearGradient>
+<linearGradient id="elza-hemin" gradientUnits="userSpaceOnUse" x1="146" y1="322" x2="164" y2="338"><stop offset="0%" stop-color="#2f4f96"/><stop offset="60%" stop-color="#3b5ca6"/><stop offset="100%" stop-color="#4a6db8"/></linearGradient>
+<path id="elza-s25" fill="none" d="M212 236C210.2 239.3 204.8 248.7 201 256S192.7 271.7 189 280S181.7 297 179 306S174 329.3 173 334"/>
+<path id="elza-s26" fill="none" d="M226 240C225.2 245 222.5 259.2 221 270S218 292.5 217 305S215.3 338.3 215 345"/>
+<path id="elza-s27" fill="none" d="M238.6 240C238.8 246.7 239.6 266.7 239.6 280S239.1 308 238.6 320S236.9 346.7 236.6 352"/>
+<path id="elza-s28" fill="none" d="M205 232C202.5 234.7 195.5 242.5 190 248S178.3 259.8 172 265S159 275 152 279S133.7 287.3 130 289"/>
+<path id="elza-s29" fill="none" d="M160 290C158 292.5 151.3 300 148 305S141.3 317.5 140 320"/>
+<path id="elza-s30" fill="none" d="M196 300C195.3 304.2 193 316.7 192 325S190.3 345.8 190 350"/>
+<path id="elza-s31" fill="none" d="M122 296C123 298.3 125.3 305.7 128 310S134 318.5 138 322S147.3 328.3 152 331S161.3 335 166 338S174.3 346.6 180 349S193.3 350.8 200 352.4S214.3 357.5 220 358.6S231.7 358.9 234 359"/>
+<radialGradient id="elza-f3" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#e6ecff" stop-opacity="0.95"/><stop offset="50%" stop-color="#e6ecff" stop-opacity="0.7"/><stop offset="100%" stop-color="#e6ecff" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-bodice" gradientUnits="userSpaceOnUse" x1="208" y1="0" x2="248" y2="0"><stop offset="0%" stop-color="#5683bd"/><stop offset="25%" stop-color="#6b9ccf"/><stop offset="50%" stop-color="#8cc0e2"/><stop offset="72%" stop-color="#a6d9f2"/><stop offset="100%" stop-color="#8fc6ea"/></linearGradient>
+<linearGradient id="elza-bodice2" gradientUnits="userSpaceOnUse" x1="0" y1="188" x2="0" y2="239"><stop offset="0%" stop-color="#3d66a8" stop-opacity="0.28"/><stop offset="30%" stop-color="#3d66a8" stop-opacity="0"/><stop offset="70%" stop-color="#3d66a8" stop-opacity="0"/><stop offset="100%" stop-color="#3b68ad" stop-opacity="0.3"/></linearGradient>
+<linearGradient id="elza-sleevel" gradientUnits="userSpaceOnUse" x1="176" y1="208" x2="187" y2="219"><stop offset="0%" stop-color="#a8a9e5"/><stop offset="35%" stop-color="#babef2"/><stop offset="75%" stop-color="#cbd0f9"/><stop offset="100%" stop-color="#e4e7fd"/></linearGradient>
+<path id="elza-s32" fill="none" d="M206 199.6C204.8 200.9 201.8 204.3 199 207.2S192.5 213.6 189.4 216.8S183.2 223.5 180.4 226.6S173.9 233.9 172.6 235.4"/>
+<path id="elza-s33" fill="none" d="M194.6 196.4C193.6 197.4 190.8 200.3 188.6 202.6S183.9 207.4 181.6 210S176.1 216.7 175 218"/>
+<path id="elza-s34" fill="none" d="M198 192C199 192.4 202 193.9 204 194.6S209 196.1 210 196.4"/>
+<linearGradient id="elza-handl" gradientUnits="userSpaceOnUse" x1="146" y1="252" x2="168" y2="236"><stop offset="0%" stop-color="#efa7b2"/><stop offset="45%" stop-color="#f9bfba"/><stop offset="100%" stop-color="#fed2ca"/></linearGradient>
+<path id="elza-s35" fill="none" d="M147.4 249.6C148.2 249.6 150.4 249.8 152 249.4S155.5 247.8 157 247.2S160.3 246 161 245.8"/>
+<path id="elza-s36" fill="none" d="M161.4 249.6C161.7 249.9 162.9 251.3 163.2 251.6"/>
+<path id="elza-s37" fill="none" d="M145.8 245.8C146.3 245.6 147.7 245 148.8 244.8S151.8 244.5 152.4 244.4"/>
+<path id="elza-s38" fill="none" d="M145 248.8C145.6 248.6 147.2 247.8 148.4 247.6S151.6 247.4 152.2 247.4"/>
+<path id="elza-s39" fill="none" d="M147.6 242.6C148.1 242.5 149.6 242.1 150.6 242S153.1 242.2 153.6 242.2"/>
+<path id="elza-s40" fill="none" d="M151 241.6C151.8 241.2 154.2 239.8 156 239S161 237.2 162 236.8"/>
+<linearGradient id="elza-nape" gradientUnits="userSpaceOnUse" x1="172" y1="162" x2="200" y2="150"><stop offset="0%" stop-color="#d3a781"/><stop offset="30%" stop-color="#c08e66"/><stop offset="70%" stop-color="#a87450"/><stop offset="100%" stop-color="#925e40"/></linearGradient>
+<path id="elza-s41" fill="none" d="M170 154C171.3 155.4 175 160 178 162.6S184.7 167.6 188 169.4S196.3 172.9 198 173.6"/>
+<linearGradient id="elza-neck" gradientUnits="userSpaceOnUse" x1="216" y1="0" x2="233.6" y2="0"><stop offset="0%" stop-color="#a55552"/><stop offset="50%" stop-color="#b96a6c"/><stop offset="85%" stop-color="#cf8088"/><stop offset="100%" stop-color="#eba3a6"/></linearGradient>
+<linearGradient id="elza-neckdk" gradientUnits="userSpaceOnUse" x1="0" y1="164" x2="0" y2="170.6"><stop offset="0%" stop-color="#8f3c44" stop-opacity="0.85"/><stop offset="100%" stop-color="#a8545a" stop-opacity="0"/></linearGradient>
+<linearGradient id="elza-colin" gradientUnits="userSpaceOnUse" x1="0" y1="165" x2="0" y2="180"><stop offset="0%" stop-color="#3f0d24"/><stop offset="25%" stop-color="#5d1c4e"/><stop offset="60%" stop-color="#742877"/><stop offset="100%" stop-color="#7d2d80"/></linearGradient>
+<linearGradient id="elza-colr" gradientUnits="userSpaceOnUse" x1="233" y1="170" x2="243" y2="186"><stop offset="0%" stop-color="#3a0508"/><stop offset="35%" stop-color="#5a1038"/><stop offset="62%" stop-color="#a2408a"/><stop offset="85%" stop-color="#cf68b1"/><stop offset="100%" stop-color="#b2478f"/></linearGradient>
+<linearGradient id="elza-band" gradientUnits="userSpaceOnUse" x1="190" y1="178" x2="200" y2="197"><stop offset="0%" stop-color="#82308b"/><stop offset="25%" stop-color="#983597"/><stop offset="60%" stop-color="#ae3fa6"/><stop offset="85%" stop-color="#bd4cb2"/><stop offset="100%" stop-color="#a245a8"/></linearGradient>
+<linearGradient id="elza-band2" gradientUnits="userSpaceOnUse" x1="176" y1="0" x2="232" y2="0"><stop offset="0%" stop-color="#7e3f9c" stop-opacity="0.65"/><stop offset="30%" stop-color="#8a3f9f" stop-opacity="0.25"/><stop offset="60%" stop-color="#b946ae" stop-opacity="0"/><stop offset="100%" stop-color="#c44fb0" stop-opacity="0.2"/></linearGradient>
+<path id="elza-s42" fill="none" d="M203 175.4C204.2 175.6 207.8 176 210 176.4S214.2 177.4 216 177.8S219.3 178.5 221 179S224.4 180.2 226 180.8S229.7 182.3 230.4 182.6"/>
+<path id="elza-s43" fill="none" d="M180 198.4C181.3 198 185 196.8 188 196S194.7 194.5 198 193.8S204.8 192.5 208 191.8S214.2 190.3 217 189.4S222.7 187.3 225 186.4S229.7 184.6 230.6 184.2"/>
+<path id="elza-s44" fill="none" d="M184 190.6C185.7 189.8 190.3 186.9 194 185.6S202 183.2 206 182.6S216 182.3 218 182.2"/>
+<linearGradient id="elza-clasp" gradientUnits="userSpaceOnUse" x1="231" y1="180" x2="236.6" y2="187"><stop offset="0%" stop-color="#ffd08e"/><stop offset="45%" stop-color="#f3a468"/><stop offset="100%" stop-color="#c96a4a"/></linearGradient>
+<linearGradient id="elza-braid" gradientUnits="userSpaceOnUse" x1="244" y1="0" x2="262" y2="0"><stop offset="0%" stop-color="#d9b493"/><stop offset="30%" stop-color="#ecd2b0"/><stop offset="62%" stop-color="#f9e9ce"/><stop offset="100%" stop-color="#f5dfbf"/></linearGradient>
+<linearGradient id="elza-braid2" gradientUnits="userSpaceOnUse" x1="0" y1="164" x2="0" y2="234"><stop offset="0%" stop-color="#ce9c6d" stop-opacity="0.85"/><stop offset="18%" stop-color="#daad7f" stop-opacity="0.5"/><stop offset="34%" stop-color="#f7e5ce" stop-opacity="0"/><stop offset="75%" stop-color="#e3c5a5" stop-opacity="0"/><stop offset="100%" stop-color="#d9b896" stop-opacity="0.4"/></linearGradient>
+<path id="elza-s45" fill="none" d="M246.4 187.6C246.9 187.8 248.6 188.1 249.6 188.6S251.8 189.8 252.6 190.6S254.3 193.1 254.6 193.6"/>
+<path id="elza-s46" fill="none" d="M246.4 190.2C246.9 190.4 248.6 190.7 249.6 191.2S251.8 192.4 252.6 193.2S254.3 195.7 254.6 196.2"/>
+<path id="elza-s47" fill="none" d="M260 193.5C259.5 193.7 258 194.1 257 194.6S254.8 195.8 254 196.6S252.3 199.1 252 199.6"/>
+<path id="elza-s48" fill="none" d="M260 196.1C259.5 196.3 258 196.7 257 197.2S254.8 198.4 254 199.2S252.3 201.7 252 202.2"/>
+<path id="elza-s49" fill="none" d="M248 202.6C248.4 202.8 249.8 203.1 250.6 203.6S252.3 204.7 253 205.4S254.3 207.6 254.6 208"/>
+<path id="elza-s50" fill="none" d="M248 205.2C248.4 205.4 249.8 205.7 250.6 206.2S252.3 207.3 253 208S254.3 210.2 254.6 210.6"/>
+<path id="elza-s51" fill="none" d="M258.6 209.4C258.2 209.6 256.8 210 256 210.4S254.3 211.3 253.6 212S252.3 214 252 214.4"/>
+<path id="elza-s52" fill="none" d="M258.6 212C258.2 212.2 256.8 212.6 256 213S254.3 213.9 253.6 214.6S252.3 216.6 252 217"/>
+<path id="elza-s53" fill="none" d="M248.8 216.6C249.1 216.8 250.2 217.2 250.8 217.6S252.1 218.4 252.6 219S253.4 220.7 253.6 221"/>
+<path id="elza-s54" fill="none" d="M248.8 219.2C249.1 219.4 250.2 219.8 250.8 220.2S252.1 221 252.6 221.6S253.4 223.3 253.6 223.6"/>
+<path id="elza-s55" fill="none" d="M256.4 222.4C256.1 222.6 255 223 254.4 223.4S253.1 224.3 252.6 224.8S251.8 226.3 251.6 226.6"/>
+<path id="elza-s56" fill="none" d="M256.4 225C256.1 225.2 255 225.6 254.4 226S253.1 226.9 252.6 227.4S251.8 228.9 251.6 229.2"/>
+<radialGradient id="elza-f4" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#fefaf2" stop-opacity="0.65"/><stop offset="100%" stop-color="#fefaf2" stop-opacity="0"/></radialGradient>
+<path id="elza-s57" fill="none" d="M245.4 170C245.3 171.5 244.8 176 245 179S246.3 186.5 246.6 188"/>
+<linearGradient id="elza-ear" gradientUnits="userSpaceOnUse" x1="154" y1="0" x2="180" y2="0"><stop offset="0%" stop-color="#f0b3bb"/><stop offset="45%" stop-color="#ea9fac"/><stop offset="100%" stop-color="#dc8f9e"/></linearGradient>
+<linearGradient id="elza-earin" gradientUnits="userSpaceOnUse" x1="0" y1="122" x2="0" y2="142"><stop offset="0%" stop-color="#d98590"/><stop offset="45%" stop-color="#e48a9b"/><stop offset="100%" stop-color="#ea98a6"/></linearGradient>
+<radialGradient id="elza-f5" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#cf6a80" stop-opacity="0.5"/><stop offset="100%" stop-color="#cf6a80" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-skin" gradientUnits="userSpaceOnUse" x1="174" y1="0" x2="286" y2="0"><stop offset="0%" stop-color="#de9ba7"/><stop offset="12%" stop-color="#e4a0aa"/><stop offset="30%" stop-color="#eeaab1"/><stop offset="48%" stop-color="#f9b9bc"/><stop offset="66%" stop-color="#fdc4c4"/><stop offset="85%" stop-color="#fdcccb"/><stop offset="100%" stop-color="#f9d4cf"/></linearGradient>
+<radialGradient id="elza-skinrim" gradientUnits="userSpaceOnUse" cx="242" cy="112" r="66"><stop offset="0%" stop-color="#d07f8e" stop-opacity="0"/><stop offset="72%" stop-color="#d07f8e" stop-opacity="0"/><stop offset="90%" stop-color="#d58694" stop-opacity="0.22"/><stop offset="100%" stop-color="#cf7f8e" stop-opacity="0.5"/></radialGradient>
+<radialGradient id="elza-f6" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffe2e2" stop-opacity="0.75"/><stop offset="100%" stop-color="#ffe2e2" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f7" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffd6d2" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffd6d2" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f8" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffcdd0" stop-opacity="0.45"/><stop offset="100%" stop-color="#ffcdd0" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-pocket" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="94"><stop offset="0%" stop-color="#d99a86" stop-opacity="0.95"/><stop offset="55%" stop-color="#e09f90" stop-opacity="0.8"/><stop offset="100%" stop-color="#eeaaa4" stop-opacity="0"/></linearGradient>
+<radialGradient id="elza-f9" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#d58a96" stop-opacity="0.35"/><stop offset="100%" stop-color="#d58a96" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f10" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f77f98" stop-opacity="0.84"/><stop offset="45%" stop-color="#f77f98" stop-opacity="0.62"/><stop offset="100%" stop-color="#f77f98" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f11" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ff8ea6" stop-opacity="0.6"/><stop offset="100%" stop-color="#ff8ea6" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f12" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f58ea1" stop-opacity="0.5"/><stop offset="100%" stop-color="#f58ea1" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f13" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ea6f88" stop-opacity="0.92"/><stop offset="100%" stop-color="#ea6f88" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f14" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffe1e1" stop-opacity="0.7"/><stop offset="100%" stop-color="#ffe1e1" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f15" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#d9809a" stop-opacity="0.35"/><stop offset="100%" stop-color="#d9809a" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-mouth" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="158"><stop offset="0%" stop-color="#7d0c24"/><stop offset="40%" stop-color="#98132f"/><stop offset="75%" stop-color="#b8203f"/><stop offset="100%" stop-color="#c5304c"/></linearGradient>
+<radialGradient id="elza-f16" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffd9dc" stop-opacity="0.8"/><stop offset="100%" stop-color="#ffd9dc" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f17" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ffd3d6" stop-opacity="0.5"/><stop offset="100%" stop-color="#ffd3d6" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f18" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#cf8795" stop-opacity="0.5"/><stop offset="100%" stop-color="#cf8795" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f19" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#d58f9c" stop-opacity="0.42"/><stop offset="100%" stop-color="#d58f9c" stop-opacity="0"/></radialGradient>
+<linearGradient id="elza-hair" gradientUnits="userSpaceOnUse" x1="150" y1="110" x2="290" y2="40"><stop offset="0%" stop-color="#d7b396"/><stop offset="30%" stop-color="#e1c1a4"/><stop offset="55%" stop-color="#edd4b6"/><stop offset="80%" stop-color="#f7e5ca"/><stop offset="100%" stop-color="#fcf0dc"/></linearGradient>
+<linearGradient id="elza-bun" gradientUnits="userSpaceOnUse" x1="192" y1="94" x2="146" y2="122"><stop offset="0%" stop-color="#edd4b8"/><stop offset="40%" stop-color="#e6c9ab"/><stop offset="75%" stop-color="#dcbc9d"/><stop offset="100%" stop-color="#d3b091"/></linearGradient>
+<linearGradient id="elza-l3" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="240" y2="0"><stop offset="0%" stop-color="#e3c4a7"/><stop offset="30%" stop-color="#eccfb2"/><stop offset="60%" stop-color="#f4dcbf"/><stop offset="100%" stop-color="#f8e5ca"/></linearGradient>
+<linearGradient id="elza-l2" gradientUnits="userSpaceOnUse" x1="152" y1="0" x2="228" y2="0"><stop offset="0%" stop-color="#e9d0b6"/><stop offset="40%" stop-color="#f0d8bd"/><stop offset="75%" stop-color="#f6e3c9"/><stop offset="100%" stop-color="#f8e6ce"/></linearGradient>
+<linearGradient id="elza-l1" gradientUnits="userSpaceOnUse" x1="0" y1="28" x2="0" y2="64"><stop offset="0%" stop-color="#fdf3e1"/><stop offset="32%" stop-color="#f9e9d0"/><stop offset="62%" stop-color="#efd7b9"/><stop offset="100%" stop-color="#e0c0a1"/></linearGradient>
+<linearGradient id="elza-r2" gradientUnits="userSpaceOnUse" x1="262" y1="112" x2="294" y2="44"><stop offset="0%" stop-color="#f0cfaf"/><stop offset="20%" stop-color="#f5dabd"/><stop offset="42%" stop-color="#f8e6cf"/><stop offset="72%" stop-color="#fbefdd"/><stop offset="100%" stop-color="#fdf4e5"/></linearGradient>
+<linearGradient id="elza-r1" gradientUnits="userSpaceOnUse" x1="246" y1="60" x2="274" y2="96"><stop offset="0%" stop-color="#f3d9ba"/><stop offset="35%" stop-color="#f9e9d0"/><stop offset="70%" stop-color="#f7e0c6"/><stop offset="100%" stop-color="#eecbab"/></linearGradient>
+<linearGradient id="elza-quiff" gradientUnits="userSpaceOnUse" x1="219" y1="0" x2="250" y2="0"><stop offset="0%" stop-color="#d6b191"/><stop offset="20%" stop-color="#e4c3a3"/><stop offset="42%" stop-color="#f1d8bb"/><stop offset="68%" stop-color="#f9ead1"/><stop offset="100%" stop-color="#fbedd7"/></linearGradient>
+<linearGradient id="elza-quiff2" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="80"><stop offset="0%" stop-color="#fefaee" stop-opacity="0.95"/><stop offset="30%" stop-color="#fdf5e5" stop-opacity="0.4"/><stop offset="60%" stop-color="#fdf5e5" stop-opacity="0"/><stop offset="100%" stop-color="#d4a684" stop-opacity="0.35"/></linearGradient>
+<path id="elza-s58" fill="none" d="M236 79.4C235 79.5 232 79.8 230 80S226 80.4 224 80.6S220 81.1 218 81.4S213.8 82.1 212 82.6S208.5 83.8 207 84.6S204.3 86.2 203 87.2S200.6 89.3 199.4 90.4S197.1 92.8 196 94S193.9 96.4 193 97.6S191.4 100.1 190.6 101.4S188.8 104.6 188.4 105.2"/>
+<path id="elza-s59" fill="none" d="M166 94.2C167.7 94.3 173 94.9 176 95S181.7 94.8 184 95S188.2 95.8 190 96.4S193.8 98.1 194.6 98.4"/>
+<path id="elza-s60" fill="none" d="M149.5 94.5C150.9 94.9 155.1 96.2 158 96.8S165.5 97.8 167 98"/>
+<radialGradient id="elza-f20" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#fdf0e0" stop-opacity="0.5"/><stop offset="100%" stop-color="#fdf0e0" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f21" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f3dbbf" stop-opacity="0.65"/><stop offset="100%" stop-color="#f3dbbf" stop-opacity="0"/></radialGradient>
+<path id="elza-s61" fill="none" d="M184 112C182.5 112.9 178.2 115.9 175 117.4S168.3 120.2 165 121S158 122.4 155 122S148.3 119.1 147 118.5"/>
+<path id="elza-s62" fill="none" d="M143.5 101C143.3 102.2 142.2 105.8 142.4 108S144.2 113.4 144.6 114.5"/>
+<path id="elza-s63" fill="none" d="M224.9 71.7C224.2 70.8 222.2 68 221 66S218.9 62.2 218 60S216.2 55.3 215.8 53S215.2 48.6 215.6 46.4S217.1 42 218.2 40S221.5 35.3 222.2 34.4"/>
+<path id="elza-s64" fill="none" d="M239.4 75.2C238.5 74.5 235.3 72.4 233.7 70.7S231 67 229.8 65S227.7 61.2 226.8 59S225 54.3 224.6 52S224 47.6 224.4 45.4S225.9 41 227 39S229.5 35.2 231 33.4S235.2 28.9 236 28"/>
+<path id="elza-s65" fill="none" d="M241.5 80C240.4 79.4 237 77.6 235 76.2S230.9 73.4 229.3 71.7S226.6 68 225.4 66S223.3 62.2 222.4 60S220.6 55.3 220.2 53S219.6 48.6 220 46.4S221.5 42 222.6 40S225.9 35.3 226.6 34.4"/>
+<radialGradient id="elza-f22" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#ebaf82" stop-opacity="0.62"/><stop offset="100%" stop-color="#ebaf82" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f23" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#eeb589" stop-opacity="0.55"/><stop offset="100%" stop-color="#eeb589" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f24" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#d59d7f" stop-opacity="0.8"/><stop offset="100%" stop-color="#d59d7f" stop-opacity="0"/></radialGradient>
+<path id="elza-s66" fill="none" d="M245.5 77C246.2 76.8 248.1 75.8 249.5 75.6S252.6 75.5 254 76S256.9 77.5 258 78.6S259.8 81.1 260.6 82.6S261.9 85.9 262.6 87.4S264.3 90.9 264.6 91.6"/>
+<path id="elza-s67" fill="none" d="M256.5 60.6C257.6 61.1 261 62.2 263 63.6S267 66.8 268.6 69S271.3 74.2 272.4 77S274.4 83.2 275.4 86S277.5 91.7 278.2 94S279.4 99 279.6 100"/>
+<radialGradient id="elza-f25" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#fefdf7" stop-opacity="0.7"/><stop offset="100%" stop-color="#fefdf7" stop-opacity="0"/></radialGradient>
+<path id="elza-s68" fill="none" d="M278.8 95C279 96.5 280 100.8 280.2 104S279.9 111.1 280.2 114S281.2 119.6 281.8 121.6S283.6 125.3 284 126"/>
+<linearGradient id="elza-browl" gradientUnits="userSpaceOnUse" x1="196" y1="0" x2="231" y2="0"><stop offset="0%" stop-color="#c99a6c"/><stop offset="30%" stop-color="#bd8556"/><stop offset="70%" stop-color="#b47a4a"/><stop offset="100%" stop-color="#ab7042"/></linearGradient>
+<linearGradient id="elza-browr" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="280" y2="0"><stop offset="0%" stop-color="#c98f66"/><stop offset="50%" stop-color="#d3a077"/><stop offset="100%" stop-color="#c29974"/></linearGradient>
+<linearGradient id="elza-whitel" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="137"><stop offset="0%" stop-color="#b9c4d6"/><stop offset="16%" stop-color="#dde6f0"/><stop offset="36%" stop-color="#f6fafd"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>
+<linearGradient id="elza-whiteshl" gradientUnits="userSpaceOnUse" x1="196" y1="0" x2="204" y2="0"><stop offset="0%" stop-color="#aab6cb" stop-opacity="0.75"/><stop offset="100%" stop-color="#aab6cb" stop-opacity="0"/></linearGradient>
+<radialGradient id="elza-irisl" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#050d16"/><stop offset="50%" stop-color="#0a2030"/><stop offset="60%" stop-color="#123a52"/><stop offset="70%" stop-color="#2b6c8b"/><stop offset="80%" stop-color="#4b92b0"/><stop offset="89%" stop-color="#4084a2"/><stop offset="95%" stop-color="#1a4b64"/><stop offset="100%" stop-color="#103549"/></radialGradient>
+<linearGradient id="elza-irisshl" gradientUnits="userSpaceOnUse" x1="0" y1="111.8" x2="0" y2="135"><stop offset="0%" stop-color="#04101a" stop-opacity="0.7"/><stop offset="22%" stop-color="#04101a" stop-opacity="0.4"/><stop offset="42%" stop-color="#04101a" stop-opacity="0"/><stop offset="100%" stop-color="#04101a" stop-opacity="0"/></linearGradient>
+<linearGradient id="elza-glowl" gradientUnits="userSpaceOnUse" x1="198.1" y1="135" x2="218.8" y2="123.4"><stop offset="0%" stop-color="#a2e6f4"/><stop offset="50%" stop-color="#7cc9e4" stop-opacity="0.9"/><stop offset="100%" stop-color="#62acd0" stop-opacity="0.3"/></linearGradient>
+<linearGradient id="elza-whiter" gradientUnits="userSpaceOnUse" x1="0" y1="110.4" x2="0" y2="137.8"><stop offset="0%" stop-color="#b9c4d6"/><stop offset="16%" stop-color="#dde6f0"/><stop offset="36%" stop-color="#f6fafd"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>
+<radialGradient id="elza-irisr" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#050d16"/><stop offset="50%" stop-color="#0a2030"/><stop offset="60%" stop-color="#123a52"/><stop offset="70%" stop-color="#2b6c8b"/><stop offset="80%" stop-color="#4b92b0"/><stop offset="89%" stop-color="#4084a2"/><stop offset="95%" stop-color="#1a4b64"/><stop offset="100%" stop-color="#103549"/></radialGradient>
+<linearGradient id="elza-irisshr" gradientUnits="userSpaceOnUse" x1="0" y1="113.1" x2="0" y2="137.1"><stop offset="0%" stop-color="#04101a" stop-opacity="0.7"/><stop offset="22%" stop-color="#04101a" stop-opacity="0.4"/><stop offset="42%" stop-color="#04101a" stop-opacity="0"/><stop offset="100%" stop-color="#04101a" stop-opacity="0"/></linearGradient>
+<linearGradient id="elza-glowr" gradientUnits="userSpaceOnUse" x1="252.7" y1="137.1" x2="268.3" y2="125.1"><stop offset="0%" stop-color="#a2e6f4"/><stop offset="50%" stop-color="#7cc9e4" stop-opacity="0.9"/><stop offset="100%" stop-color="#62acd0" stop-opacity="0.3"/></linearGradient>
+<radialGradient id="elza-f26" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f2a6b2" stop-opacity="0.32"/><stop offset="100%" stop-color="#f2a6b2" stop-opacity="0"/></radialGradient>
+<radialGradient id="elza-f27" cx="0.5" cy="0.5" r="0.5"><stop offset="0%" stop-color="#f2a6b2" stop-opacity="0.28"/><stop offset="100%" stop-color="#f2a6b2" stop-opacity="0"/></radialGradient>
+</defs>
+<g class="elza-fig" stroke-linecap="round" stroke-linejoin="round">
+<!-- ===================== 0. GROUND SHADOW (preview only: a game draws its own) ===================== -->
+<ellipse class="elza-shadow" cx="212" cy="399" rx="40" ry="5.4" fill="url(#elza-f0)"/>
+<g class="elza-body">
+
+<!-- ===================== 1. FAR WING (viewer's right, behind head and shoulder) ===================== -->
+<g class="elza-wing-r" opacity=".78">
+<path fill="url(#elza-wr1)" d="M252 188C252.7 183.2 255.5 180.5 258 176S263.7 166.1 267 161S274.2 150.8 278 145.6S286 134.9 290 130S298.2 120 302 116S309.8 108.4 312.6 106S317.5 102.1 319 101.4S321.2 100.4 321.8 101.6S322.5 106 322.4 108.6S321.6 114.7 321 117S318.6 122.6 318.6 122.6S320.8 124.8 321.4 126S322.1 128.2 322 130S321.4 134.3 320.6 136.6S318.6 141.6 317.4 143.6S313.4 148.4 313.4 148.4S314.8 151.2 315 152.6S315.1 155.3 314.4 157S312.5 160.7 311 162.6S307.3 166.9 305.6 168.6S300.6 172.6 300.6 172.6S301 175.5 300.6 177S299.5 180 298.4 181.6S295.9 184.7 294 186.4S289.1 190.6 287 192S281.6 195 281.6 195S280.8 197.7 280 199S278.1 201.8 276.6 203S273.4 205.2 271 206S264.8 207.8 262 207.6S255.7 208.3 254 205S251.3 192.8 252 188Z"/>
+<use href="#elza-s4" stroke="#f1afc8" stroke-width="3" opacity="0.07"/>
+<use href="#elza-s4" stroke="#f1afc8" stroke-width="2.1" opacity="0.09"/>
+<use href="#elza-s4" stroke="#f1afc8" stroke-width="1.26" opacity="0.1"/>
+<use href="#elza-s5" stroke="#ffffff" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s5" stroke="#ffffff" stroke-width="1.82" opacity="0.12"/>
+<use href="#elza-s5" stroke="#ffffff" stroke-width="1.09" opacity="0.14"/>
+<use href="#elza-s6" stroke="#f1afc8" stroke-width="3" opacity="0.07"/>
+<use href="#elza-s6" stroke="#f1afc8" stroke-width="2.1" opacity="0.09"/>
+<use href="#elza-s6" stroke="#f1afc8" stroke-width="1.26" opacity="0.1"/>
+<use href="#elza-s7" stroke="#ffffff" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s7" stroke="#ffffff" stroke-width="1.82" opacity="0.12"/>
+<use href="#elza-s7" stroke="#ffffff" stroke-width="1.09" opacity="0.14"/>
+<use href="#elza-s8" stroke="#f1afc8" stroke-width="3" opacity="0.07"/>
+<use href="#elza-s8" stroke="#f1afc8" stroke-width="2.1" opacity="0.09"/>
+<use href="#elza-s8" stroke="#f1afc8" stroke-width="1.26" opacity="0.1"/>
+<use href="#elza-s9" stroke="#ffffff" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s9" stroke="#ffffff" stroke-width="1.82" opacity="0.12"/>
+<use href="#elza-s9" stroke="#ffffff" stroke-width="1.09" opacity="0.14"/>
+<use href="#elza-s10" stroke="#f1afc8" stroke-width="3" opacity="0.07"/>
+<use href="#elza-s10" stroke="#f1afc8" stroke-width="2.1" opacity="0.09"/>
+<use href="#elza-s10" stroke="#f1afc8" stroke-width="1.26" opacity="0.1"/>
+<use href="#elza-s11" stroke="#ffffff" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s11" stroke="#ffffff" stroke-width="1.82" opacity="0.12"/>
+<use href="#elza-s11" stroke="#ffffff" stroke-width="1.09" opacity="0.14"/>
+<use href="#elza-s12" stroke="#ffffff" stroke-width="4.4" opacity="0.15"/>
+<use href="#elza-s12" stroke="#ffffff" stroke-width="3.08" opacity="0.18"/>
+<use href="#elza-s12" stroke="#ffffff" stroke-width="1.85" opacity="0.21"/>
+</g>
+
+<!-- ===================== 2. NEAR WING (viewer's left, behind cape and hair) ===================== -->
+<g class="elza-wing-l" opacity=".93">
+<path fill="url(#elza-wl1)" d="M187 177.5C185 174.2 179.5 170.6 176 167.5S169.3 161.8 166 159S159.3 153.6 156 151S149.5 146.1 146 143.6S138.7 138.3 135 136S127.8 131.7 124 129.5S116 125.2 112 123S104 118.7 100 116.5S92 112.2 88 110S79.7 105.2 76 103S68.6 98.3 66 96.5S62 93.3 60.6 92.4S58.4 90.8 57.8 91S56.8 92.2 57.2 93.6S59.3 97.2 60.5 99.5S63.2 105.1 64.6 107.6S67.6 112.8 68.6 114.6S70.8 118.6 70.8 118.6S68.1 119.6 67 120.4S64.9 122.1 64.4 123.2S63.9 125.4 64.2 126.8S65.4 129.6 66.4 131.4S68.8 135.6 70 137.6S72.5 141.8 73.6 143.6S76.4 148.2 76.4 148.2S74.7 149.6 74.2 150.6S73.2 152.7 73.4 154S74.4 156.9 75.4 158.6S78.2 162.4 79.6 164.4S82.7 168.6 84 170.4S87.4 175.4 87.4 175.4S87.8 177.5 88.2 178.6S88.9 181 89.8 182.2S92.1 184.6 93.6 185.8S97.2 188.4 99 189.6S103 192 104.6 193S108.8 195.8 108.8 195.8S109.6 197.9 110.4 199S112.2 201.4 113.6 202.4S116.9 204.4 119 205S123.8 206 126 206.2S129.9 206.5 132 206.4S138.4 205.4 138.4 205.4S139.7 207.6 140.6 209S142.6 212.1 144 213.6S147.2 216.8 149 218S152.8 220.6 155 221S159.7 221.4 162 220.6S166.7 218.1 169 216S173.8 211 176 208S180 201.5 182 198S187.2 190.4 188 187S189 180.8 187 177.5Z"/>
+<path fill="#e07aa8" opacity="0.1" d="M71.7 121.6C71.7 121.6 79.6 126.8 83.9 129.1S92.8 133.4 97.5 135.4S107.1 139.3 111.6 141S124.9 145 124.9 145S118.3 138.6 114.2 135.8S105 130.7 100.3 128.6S90.7 124.9 85.9 123.7S71.7 121.6 71.7 121.6Z"/>
+<path fill="#e07aa8" opacity="0.14" d="M71.7 121.6C71.7 121.6 79.9 126 84.2 128.1S93.3 132.2 98 134.1S107.6 138.2 112.1 140S124.9 145 124.9 145S117.9 139.3 113.7 136.8S104.5 131.9 99.8 129.9S90.2 126.1 85.6 124.7S71.7 121.6 71.7 121.6Z"/>
+<path fill="#e07aa8" opacity="0.18" d="M71.7 121.6C71.7 121.6 80.1 125.4 84.6 127.3S93.8 131.1 98.4 133.1S108.1 137.3 112.5 139.3S124.9 145 124.9 145S117.6 139.9 113.3 137.5S104.1 132.9 99.4 130.9S89.9 127 85.2 125.5S71.7 121.6 71.7 121.6Z"/>
+<path fill="#e07aa8" opacity=".2" d="M70.8 118.6C70.8 118.6 79.4 121.9 83.9 123.7S93.2 127.3 97.9 129.3S107.5 133.5 111.9 135.6S124 142 124 142S116.4 137.4 112.1 135.2S102.8 130.7 98.1 128.7S88.7 124.8 84.1 123.1S70.8 118.6 70.8 118.6Z"/>
+<path fill="#fff0f5" opacity=".2" d="M70.3 117C70.3 117 78.8 120.6 83.2 122.5S92.5 126.3 97.1 128.3S106.8 132.5 111.2 134.5S123.5 140.4 123.5 140.4S116.1 135.4 111.8 133.1S102.6 128.5 97.9 126.5S88.4 122.6 83.8 121.1S70.3 117 70.3 117Z"/>
+<path fill="#e07aa8" opacity="0.1" d="M77.3 151.2C77.3 151.2 85.8 155.3 90.2 157.2S99.1 160.5 103.7 162S113.2 165.3 117.8 166.6S130.9 170 130.9 170S124.2 163.9 120 161.4S110.8 156.8 106.1 155.2S96.4 152.3 91.6 151.6S77.3 151.2 77.3 151.2Z"/>
+<path fill="#e07aa8" opacity="0.14" d="M77.3 151.2C77.3 151.2 86 154.6 90.4 156.2S99.5 159.2 104.1 160.8S113.7 164.1 118.2 165.7S130.9 170 130.9 170S123.8 164.6 119.6 162.3S110.4 158 105.7 156.4S96.1 153.5 91.4 152.6S77.3 151.2 77.3 151.2Z"/>
+<path fill="#e07aa8" opacity="0.18" d="M77.3 151.2C77.3 151.2 86.1 153.9 90.6 155.3S99.9 158.2 104.5 159.8S114.1 163.2 118.5 164.9S130.9 170 130.9 170S123.6 165.2 119.3 163.1S110 159 105.3 157.4S95.8 154.5 91.2 153.5S77.3 151.2 77.3 151.2Z"/>
+<path fill="#e07aa8" opacity=".2" d="M76.4 148.2C76.4 148.2 85.3 150.4 89.9 151.7S99.2 154.3 103.9 155.9S113.5 159.4 117.9 161.3S130 167 130 167S122.4 162.7 118.1 160.7S108.8 156.9 104.1 155.3S94.7 152.3 90.1 151.1S76.4 148.2 76.4 148.2Z"/>
+<path fill="#fff0f5" opacity=".2" d="M75.9 146.6C75.9 146.6 84.8 149.2 89.3 150.6S98.5 153.4 103.2 154.9S112.8 158.4 117.2 160.1S129.5 165.4 129.5 165.4S122.1 160.7 117.8 158.7S108.5 154.7 103.8 153.1S94.4 150.1 89.7 149S75.9 146.6 75.9 146.6Z"/>
+<path fill="#e07aa8" opacity="0.1" d="M88.3 178.4C88.3 178.4 96.6 180.6 100.7 181.4S109.1 182.9 113.3 183.6S122 185.2 126.1 185.7S137.9 187 137.9 187S131.6 182 127.7 180.3S118.9 177.2 114.5 176.4S105.4 175.4 101.1 175.8S88.3 178.4 88.3 178.4Z"/>
+<path fill="#e07aa8" opacity="0.14" d="M88.3 178.4C88.3 178.4 96.6 179.8 100.8 180.4S109.2 181.6 113.5 182.3S122.3 184 126.4 184.8S137.9 187 137.9 187S131.3 182.8 127.4 181.2S118.7 178.4 114.3 177.7S105.3 176.7 101 176.8S88.3 178.4 88.3 178.4Z"/>
+<path fill="#e07aa8" opacity="0.18" d="M88.3 178.4C88.3 178.4 96.6 179.1 100.8 179.6S109.4 180.5 113.7 181.2S122.6 183 126.6 183.9S137.9 187 137.9 187S131.1 183.4 127.2 182.1S118.5 179.5 114.1 178.8S105.3 177.7 101 177.6S88.3 178.4 88.3 178.4Z"/>
+<path fill="#e07aa8" opacity=".2" d="M87.4 175.4C87.4 175.4 95.7 175.5 100 175.9S108.6 176.6 112.9 177.3S121.9 179.2 125.9 180.3S137 184 137 184S130.1 181 126.1 179.7S117.4 177.4 113.1 176.7S104.3 175.5 100 175.3S87.4 175.4 87.4 175.4Z"/>
+<path fill="#fff0f5" opacity=".2" d="M86.9 173.8C86.9 173.8 95.2 174.3 99.5 174.8S108 175.7 112.3 176.4S121.3 178.1 125.3 179.2S136.5 182.4 136.5 182.4S129.7 179 125.7 177.6S117 175.2 112.7 174.4S103.8 173.3 99.5 173.2S86.9 173.8 86.9 173.8Z"/>
+<path fill="#a872c0" opacity="0.1" d="M109.7 198.8C109.7 198.8 117.5 199.9 121.4 199.9S129.1 199.6 133 198.9S144.9 196 144.9 196S136.9 192.7 132.8 192.3S124.3 192.2 120.4 193.3S109.7 198.8 109.7 198.8Z"/>
+<path fill="#a872c0" opacity="0.14" d="M109.7 198.8C109.7 198.8 117.3 198.9 121.2 198.7S129 198.2 133 197.7S144.9 196 144.9 196S136.9 193.7 132.8 193.5S124.5 193.6 120.6 194.5S109.7 198.8 109.7 198.8Z"/>
+<path fill="#a872c0" opacity="0.18" d="M109.7 198.8C109.7 198.8 117.2 198.1 121.1 197.7S129 197 132.9 196.7S144.9 196 144.9 196S136.9 194.6 132.9 194.5S124.6 194.8 120.7 195.5S109.7 198.8 109.7 198.8Z"/>
+<path fill="#a872c0" opacity=".2" d="M108.8 195.8C108.8 195.8 116.2 194.4 120 193.9S128 193.1 132 192.9S144 193 144 193S136 192.2 132 192.3S123.8 192.7 120 193.3S108.8 195.8 108.8 195.8Z"/>
+<path fill="#f0d6f0" opacity=".2" d="M108.3 194.2C108.3 194.2 115.8 193.3 119.6 192.9S127.5 192.2 131.5 191.9S143.5 191.4 143.5 191.4S135.5 190.1 131.5 190.1S123.2 190.4 119.4 191.1S108.3 194.2 108.3 194.2Z"/>
+<path fill="#a872c0" opacity="0.1" d="M139.5 206C139.5 206 146.9 207.2 150.1 206S158.9 199 158.9 199S150.9 198 147.7 199.2S139.5 206 139.5 206Z"/>
+<path fill="#a872c0" opacity="0.14" d="M139.5 206C139.5 206 146.5 206 149.7 204.8S158.9 199 158.9 199S151.3 199.2 148.1 200.4S139.5 206 139.5 206Z"/>
+<path fill="#a872c0" opacity="0.18" d="M139.5 206C139.5 206 146.1 204.9 149.3 203.8S158.9 199 158.9 199S151.7 200.3 148.5 201.4S139.5 206 139.5 206Z"/>
+<path fill="#a872c0" opacity=".2" d="M138.6 203C138.6 203 144.9 201.1 148.1 199.9S158 196 158 196S151.1 198.1 147.9 199.3S138.6 203 138.6 203Z"/>
+<path fill="#f0d6f0" opacity=".2" d="M138.1 201.4C138.1 201.4 144.6 200.1 147.8 198.9S157.5 194.4 157.5 194.4S150.4 195.9 147.2 197.1S138.1 201.4 138.1 201.4Z"/>
+<use href="#elza-s13" stroke="#dc7fb2" stroke-width="6" opacity="0.12"/>
+<use href="#elza-s13" stroke="#dc7fb2" stroke-width="4.2" opacity="0.15"/>
+<use href="#elza-s13" stroke="#dc7fb2" stroke-width="2.52" opacity="0.17"/>
+<use href="#elza-s14" stroke="#a672c4" stroke-width="6" opacity="0.12"/>
+<use href="#elza-s14" stroke="#a672c4" stroke-width="4.2" opacity="0.15"/>
+<use href="#elza-s14" stroke="#a672c4" stroke-width="2.52" opacity="0.17"/>
+<path fill="url(#elza-wl2)" d="M98 115.6C95.2 115.3 96.1 119 95.4 121S93.8 125.4 93.8 127.6S94.6 132 95.6 134S99.6 139.6 99.6 139.6S98.5 142.7 98.4 144.6S98.3 148.9 99 151S101.2 155.1 102.6 157S107.6 162.4 107.6 162.4S107.3 165.7 107.6 167.6S108.5 171.7 109.6 173.6S112.6 177.4 114.4 179S120.6 183.4 120.6 183.4S121.1 186.5 122 188S124.3 191.3 126 192.6S129.7 195.2 132 196S139.6 197.4 139.6 197.4S141.1 200.3 142.6 201.6S146.4 204.4 148.6 205.2S153.5 206.5 156 206.4S161.3 205.5 163.6 204.4S167.9 201.2 170 199.6S174 196.3 176 194.6S180 191.2 182 189.6S187.2 187 188 185S189 180.4 187 177.5S179.5 170.6 176 167.5S169.3 161.8 166 159S159.3 153.6 156 151S149.5 146.1 146 143.6S138.7 138.3 135 136S127.8 131.7 124 129.5S116.3 125.3 112 123S100.8 115.9 98 115.6Z"/>
+<use href="#elza-s15" stroke="#ffe6f2" stroke-width="1.8" opacity="0.12"/>
+<use href="#elza-s15" stroke="#ffe6f2" stroke-width="0.9" opacity="0.15"/>
+<path fill="#a86cc0" opacity="0.1" d="M100.5 142.6C100.5 142.6 106.3 147.3 109.9 148.5S121.9 150 121.9 150S115.5 143.9 111.9 142.7S100.5 142.6 100.5 142.6Z"/>
+<path fill="#a86cc0" opacity="0.13" d="M100.5 142.6C100.5 142.6 106.7 146.2 110.3 147.5S121.9 150 121.9 150S115.1 145 111.5 143.7S100.5 142.6 100.5 142.6Z"/>
+<path fill="#a86cc0" opacity="0.17" d="M100.5 142.6C100.5 142.6 107 145.4 110.6 146.6S121.9 150 121.9 150S114.8 145.8 111.2 144.6S100.5 142.6 100.5 142.6Z"/>
+<path fill="#a86cc0" opacity=".2" d="M99.6 139.6C99.6 139.6 106.3 141.7 109.9 142.9S121 147 121 147S113.7 143.5 110.1 142.3S99.6 139.6 99.6 139.6Z"/>
+<path fill="#f3d8f2" opacity=".2" d="M99.1 138C99.1 138 105.6 140.7 109.2 141.9S120.5 145.4 120.5 145.4S113.4 141.3 109.8 140.1S99.1 138 99.1 138Z"/>
+<path fill="#a86cc0" opacity="0.1" d="M108.5 165.4C108.5 165.4 114.8 169 118.3 169.7S129.9 169.4 129.9 169.4S123 164.2 119.5 163.5S108.5 165.4 108.5 165.4Z"/>
+<path fill="#a86cc0" opacity="0.13" d="M108.5 165.4C108.5 165.4 115 167.9 118.5 168.6S129.9 169.4 129.9 169.4S122.8 165.3 119.3 164.6S108.5 165.4 108.5 165.4Z"/>
+<path fill="#a86cc0" opacity="0.17" d="M108.5 165.4C108.5 165.4 115.1 167 118.7 167.6S129.9 169.4 129.9 169.4S122.7 166.2 119.1 165.6S108.5 165.4 108.5 165.4Z"/>
+<path fill="#a86cc0" opacity=".2" d="M107.6 162.4C107.6 162.4 114.4 163.3 117.9 163.9S129 166.4 129 166.4S121.6 163.9 118.1 163.3S107.6 162.4 107.6 162.4Z"/>
+<path fill="#f3d8f2" opacity=".2" d="M107.1 160.8C107.1 160.8 113.7 162.3 117.3 163S128.5 164.8 128.5 164.8S121.3 161.7 117.7 161S107.1 160.8 107.1 160.8Z"/>
+<path fill="#a86cc0" opacity="0.1" d="M121.5 186.4C121.5 186.4 128 188 131.2 187.7S140.9 184.6 140.9 184.6S133.8 181.2 130.6 181.5S121.5 186.4 121.5 186.4Z"/>
+<path fill="#a86cc0" opacity="0.13" d="M121.5 186.4C121.5 186.4 127.9 186.9 131.1 186.6S140.9 184.6 140.9 184.6S133.9 182.3 130.7 182.6S121.5 186.4 121.5 186.4Z"/>
+<path fill="#a86cc0" opacity="0.17" d="M121.5 186.4C121.5 186.4 127.8 186 131 185.7S140.9 184.6 140.9 184.6S134 183.2 130.8 183.5S121.5 186.4 121.5 186.4Z"/>
+<path fill="#a86cc0" opacity=".2" d="M120.6 183.4C120.6 183.4 126.8 182.2 130 181.9S140 181.6 140 181.6S133.2 181 130 181.3S120.6 183.4 120.6 183.4Z"/>
+<path fill="#f3d8f2" opacity=".2" d="M120.1 181.8C120.1 181.8 126.4 181.3 129.6 181S139.5 180 139.5 180S132.6 178.7 129.4 179S120.1 181.8 120.1 181.8Z"/>
+<path fill="#a86cc0" opacity="0.1" d="M140.5 200.4C140.5 200.4 146.4 200.8 148.9 199.9S155.9 195 155.9 195S149.4 193.2 146.9 194.1S140.5 200.4 140.5 200.4Z"/>
+<path fill="#a86cc0" opacity="0.13" d="M140.5 200.4C140.5 200.4 146 199.8 148.6 198.9S155.9 195 155.9 195S149.8 194.2 147.2 195.1S140.5 200.4 140.5 200.4Z"/>
+<path fill="#a86cc0" opacity="0.17" d="M140.5 200.4C140.5 200.4 145.7 198.9 148.2 198S155.9 195 155.9 195S150.1 195.1 147.6 196S140.5 200.4 140.5 200.4Z"/>
+<path fill="#a86cc0" opacity=".2" d="M139.6 197.4C139.6 197.4 144.5 195.2 147.1 194.3S155 192 155 192S149.5 192.8 146.9 193.7S139.6 197.4 139.6 197.4Z"/>
+<path fill="#f3d8f2" opacity=".2" d="M139.1 195.8C139.1 195.8 144.3 194.2 146.8 193.3S154.5 190.4 154.5 190.4S148.7 190.6 146.2 191.5S139.1 195.8 139.1 195.8Z"/>
+<use href="#elza-s16" stroke="#9464bc" stroke-width="5.6" opacity="0.14"/>
+<use href="#elza-s16" stroke="#9464bc" stroke-width="3.92" opacity="0.17"/>
+<use href="#elza-s16" stroke="#9464bc" stroke-width="2.35" opacity="0.19"/>
+<path fill="url(#elza-wl3)" d="M128 131.6C126.1 131.5 126 135.1 125.6 137S125.1 141.1 125.6 143S127.4 147 128.6 148.6S133 152.6 133 152.6S132.6 155.3 133 157S134.4 160.9 135.6 162.6S138.7 165.8 140.4 167S146 170 146 170S146.7 173.1 147.6 174.6S149.9 177.8 151.6 179S155.4 181.4 157.6 182S164.6 182.6 164.6 182.6S166.4 185.2 168 186S171.8 187.4 174 187.4S180.2 185.9 181 186S177.8 188.3 179 188S186.7 185.8 188 184S189 180.2 187 177.5S179.5 170.6 176 167.5S169.3 161.8 166 159S159.3 153.6 156 151S149.5 146.1 146 143.6S138.7 138.3 135 136S123.7 129.3 124 129.5S136.3 137.1 137 137.4S129.9 131.7 128 131.6Z"/>
+<use href="#elza-s17" stroke="#f0d6f4" stroke-width="1.7" opacity="0.11"/>
+<use href="#elza-s17" stroke="#f0d6f4" stroke-width="0.85" opacity="0.14"/>
+<path fill="#855cb4" opacity="0.09" d="M133.9 155.6C133.9 155.6 138.5 158.9 141.2 159.6S149.9 160 149.9 160S145.3 155.1 142.6 154.4S133.9 155.6 133.9 155.6Z"/>
+<path fill="#855cb4" opacity="0.12" d="M133.9 155.6C133.9 155.6 138.8 157.9 141.4 158.7S149.9 160 149.9 160S145 156.1 142.4 155.3S133.9 155.6 133.9 155.6Z"/>
+<path fill="#855cb4" opacity="0.15" d="M133.9 155.6C133.9 155.6 139 157.2 141.7 157.9S149.9 160 149.9 160S144.8 156.8 142.1 156.1S133.9 155.6 133.9 155.6Z"/>
+<path fill="#855cb4" opacity=".2" d="M133 152.6C133 152.6 138.2 153.6 140.9 154.3S149 157 149 157S143.8 154.4 141.1 153.7S133 152.6 133 152.6Z"/>
+<path fill="#e6caf0" opacity=".2" d="M132.5 151C132.5 151 137.6 152.6 140.2 153.4S148.5 155.4 148.5 155.4S143.4 152.2 140.8 151.4S132.5 151 132.5 151Z"/>
+<path fill="#855cb4" opacity="0.09" d="M146.9 173C146.9 173 151.4 175.1 153.7 175.3S160.9 174 160.9 174S156.4 170.1 154.1 169.9S146.9 173 146.9 173Z"/>
+<path fill="#855cb4" opacity="0.12" d="M146.9 173C146.9 173 151.4 174.2 153.8 174.3S160.9 174 160.9 174S156.4 171 154 170.9S146.9 173 146.9 173Z"/>
+<path fill="#855cb4" opacity="0.15" d="M146.9 173C146.9 173 151.5 173.3 153.8 173.5S160.9 174 160.9 174S156.3 171.9 154 171.7S146.9 173 146.9 173Z"/>
+<path fill="#855cb4" opacity=".2" d="M146 170C146 170 150.6 169.8 153 169.9S160 171 160 171S155.4 169.4 153 169.3S146 170 146 170Z"/>
+<path fill="#e6caf0" opacity=".2" d="M145.5 168.4C145.5 168.4 150.1 168.8 152.4 169S159.5 169.4 159.5 169.4S154.9 167.2 152.6 167S145.5 168.4 145.5 168.4Z"/>
+<path fill="#855cb4" opacity="0.09" d="M165.5 185.6C165.5 185.6 169.6 186.7 171.5 186.2S176.9 183 176.9 183S172.2 180.5 170.3 181S165.5 185.6 165.5 185.6Z"/>
+<path fill="#855cb4" opacity="0.12" d="M165.5 185.6C165.5 185.6 169.4 185.7 171.3 185.3S176.9 183 176.9 183S172.4 181.5 170.5 181.9S165.5 185.6 165.5 185.6Z"/>
+<path fill="#855cb4" opacity="0.15" d="M165.5 185.6C165.5 185.6 169.2 184.9 171.1 184.5S176.9 183 176.9 183S172.6 182.3 170.7 182.7S165.5 185.6 165.5 185.6Z"/>
+<path fill="#855cb4" opacity=".2" d="M164.6 182.6C164.6 182.6 168.2 181.4 170.1 180.9S176 180 176 180S171.8 179.8 169.9 180.3S164.6 182.6 164.6 182.6Z"/>
+<path fill="#e6caf0" opacity=".2" d="M164.1 181C164.1 181 167.8 180.4 169.7 180S175.5 178.4 175.5 178.4S171.2 177.6 169.3 178S164.1 181 164.1 181Z"/>
+<use href="#elza-s18" stroke="#fff4f8" stroke-width="3.6" opacity="0.12"/>
+<use href="#elza-s18" stroke="#fff4f8" stroke-width="2.52" opacity="0.15"/>
+<use href="#elza-s18" stroke="#fff4f8" stroke-width="1.51" opacity="0.17"/>
+</g>
+
+<!-- ===================== 3. CAPE - the wind-blown sweep (SMIL morph) ===================== -->
+<g class="elza-cape">
+<use href="#elza-cape-body" fill="url(#elza-cape)"/>
+<g clip-path="url(#elza-cape-clip)">
+<use href="#elza-cape-fold" stroke="#5c2a70" stroke-width="16" opacity="0.1"/>
+<use href="#elza-cape-fold" stroke="#5c2a70" stroke-width="9" opacity="0.12"/>
+<use href="#elza-cape-lobe" stroke="#9a55b0" stroke-width="16" opacity="0.16"/>
+<use href="#elza-cape-lobe" stroke="#9f59b4" stroke-width="9" opacity="0.2"/>
+<use href="#elza-cape-lobe" stroke="#aa62bc" stroke-width="4" opacity="0.2"/>
+<use href="#elza-cape-sheen" stroke="#a352a8" stroke-width="10" opacity="0.2"/>
+<use href="#elza-cape-sheen" stroke="#a855ad" stroke-width="5" opacity="0.25"/>
+<use href="#elza-cape-top" stroke="#b550b4" stroke-width="17" opacity="0.3"/>
+<use href="#elza-cape-top" stroke="#cf62ca" stroke-width="11.5" opacity="0.6"/>
+<use href="#elza-cape-top" stroke="url(#elza-caperim)" stroke-width="7" opacity="0.95"/>
+<use href="#elza-cape-top" stroke="#fbc4f2" stroke-width="2.2" opacity="0.7"/>
+</g>
+</g>
+
+<!-- ===================== 4. LEGS (tops hidden by the skirt) ===================== -->
+<g class="leg-l">
+<path fill="url(#elza-calfl)" d="M165 334C167.5 331.8 176.8 330 179 331S178.7 337.2 178.4 340S177.6 345.3 177 348S175.5 353.5 174.6 356S172.6 360.9 171.6 363S169.6 367.4 168.6 368.6S166.4 370.8 165.6 370S164 366.7 163.6 364S163.3 357.3 163.4 354S163.7 347.3 164 344S162.5 336.2 165 334Z"/>
+<path fill="url(#elza-shoel)" d="M159.4 341C158.7 342.1 158.5 344.8 158.2 347S157.7 351.7 157.8 354S158.2 358.8 158.6 361S159.7 365.2 160.4 367S162.1 370.5 163 371.6S164.8 373.5 165.6 373.6S167.3 373.2 168 372.4S169.2 370.3 169.6 368.6S170.4 364.3 170.4 362S170.1 357.3 169.8 355S169 350 168.4 348S167 344.3 166 343S163.7 340.7 162.6 340.4S160.1 339.9 159.4 341Z"/>
+<use href="#elza-s19" stroke="#3f66ae" stroke-width="2.6" opacity="0.11"/>
+<use href="#elza-s19" stroke="#3f66ae" stroke-width="1.82" opacity="0.14"/>
+<use href="#elza-s19" stroke="#3f66ae" stroke-width="1.09" opacity="0.16"/>
+<use href="#elza-s20" stroke="#9bbcf0" stroke-width="1.6" opacity="0.21"/>
+<use href="#elza-s20" stroke="#9bbcf0" stroke-width="0.8" opacity="0.3"/>
+</g>
+<g class="leg-r">
+<path fill="url(#elza-tights)" d="M204 344C207.1 342.3 221.2 344 224 346S221.9 353 221 356S219.1 361.7 218.4 364S217 368.2 216.6 370S216.4 373.1 216 374.6S215 377.7 214.2 378.8S212 381.4 211 381.4S208.9 379.7 208.2 378.6S207.3 375.9 207 374.6S206.8 372.8 206.6 371S206.2 366.5 206 364S205.5 359.3 205.2 356S200.9 345.7 204 344Z"/>
+<ellipse cx="213.6" cy="371.6" rx="3" ry="7.6" fill="url(#elza-f1)" transform="rotate(-10 213.6 371.6)"/>
+<path fill="url(#elza-tightsh)" d="M204 344C207.1 342.3 221.2 344 224 346S221.9 353 221 356S219.1 361.7 218.4 364S217 368.2 216.6 370S216.4 373.1 216 374.6S215 377.7 214.2 378.8S212 381.4 211 381.4S208.9 379.7 208.2 378.6S207.3 375.9 207 374.6S206.8 372.8 206.6 371S206.2 366.5 206 364S205.5 359.3 205.2 356S200.9 345.7 204 344Z"/>
+<use href="#elza-s21" stroke="#7d8ac6" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s21" stroke="#7d8ac6" stroke-width="1.82" opacity="0.12"/>
+<use href="#elza-s21" stroke="#7d8ac6" stroke-width="1.09" opacity="0.14"/>
+<path fill="url(#elza-shoer)" d="M204.4 367.4C205.5 367.5 206.7 368.8 207.4 369.8S208.4 372.3 208.6 373.6S208.5 376.5 208.8 377.6S209.8 379.6 210.6 380.4S212.6 381.9 213.8 382.6S216.5 383.7 217.6 384.4S219.5 385.7 220.2 386.6S221.4 388.7 221.8 389.6S222.5 391.4 222.4 392.2S222.3 393.8 221.2 394.2S217.8 394.8 216 394.8S211.9 394.8 210.4 394.4S207.9 393.5 207 392.6S205.5 390.4 204.8 389.2S203.7 386.7 202.8 385.6S200.5 383.6 199.6 382.6S198.1 380.7 197.6 379.6S196.7 377.2 196.8 376S197.3 373.4 198 372.2S199.7 369.8 200.8 369S203.3 367.3 204.4 367.4Z"/>
+<use href="#elza-s22" stroke="#3562b4" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s22" stroke="#3562b4" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s22" stroke="#3562b4" stroke-width="1.26" opacity="0.21"/>
+<ellipse cx="202.6" cy="374.6" rx="4" ry="5" fill="url(#elza-f2)"/>
+<path fill="#d6e8fc" opacity="0.26" d="M209.6 380.4C209.6 380.4 211.8 383.3 213.1 384.4S215.7 385.8 217 386.7S220.6 389.6 220.6 389.6S219.3 386.4 218.2 385.3S215.6 383.7 214.1 382.8S209.6 380.4 209.6 380.4Z"/>
+<path fill="#d6e8fc" opacity="0.34" d="M209.6 380.4C209.6 380.4 212 383 213.3 384S216.1 385.4 217.3 386.4S220.6 389.6 220.6 389.6S219 386.7 217.9 385.6S215.3 384.1 213.9 383.2S209.6 380.4 209.6 380.4Z"/>
+</g>
+
+<!-- ===================== 5. FAR ARM, then the strip of cape that hangs down her far side ===================== -->
+<g class="arm-r">
+<path fill="url(#elza-sleever)" d="M250 204C251.7 202.5 255.8 206.5 258 207.2S261.3 207.7 263 208.4S266.4 210.1 268 211.4S271.2 214.2 272.6 216S275.3 219.9 276.6 222S279.6 226.8 280.4 228.4S281.6 230.6 281.5 231.8S280.4 234.6 279.6 235.6S277.9 237.7 276.6 237.6S273.8 236 272 234.8S267.9 232 266 230.6S262.2 227.6 260.4 226.2S257.1 223.7 255 222S248.8 219 248 216S248.3 205.5 250 204Z"/>
+<use href="#elza-s23" stroke="#9793da" stroke-width="2.6" opacity="0.1"/>
+<use href="#elza-s23" stroke="#9793da" stroke-width="1.61" opacity="0.14"/>
+<use href="#elza-s23" stroke="#9793da" stroke-width="0.78" opacity="0.23"/>
+<path fill="url(#elza-handr)" d="M279.6 228C280.5 227.8 282.5 230 284 231S287 233 288.4 234S291.2 236 292.4 237S294.8 239.1 295.6 240S297 241.8 297 242.6S296.4 244.3 295.6 244.8S293.6 245.5 292.4 245.4S289.5 244.3 288.4 244.4S286.9 246 286 246S283.9 245.3 283 244.6S281.2 242.6 280.4 241.6S278.7 239.5 278 238.6S276.3 237.1 276.4 236S277.9 233.3 278.4 232S278.7 228.2 279.6 228Z"/>
+<use href="#elza-s24" stroke="#de96a4" stroke-width="1.3" opacity="0.17"/>
+<use href="#elza-s24" stroke="#de96a4" stroke-width="0.65" opacity="0.25"/>
+</g>
+<g class="elza-cape-strip">
+<path fill="url(#elza-strip)" d="M243 194C244.2 193.2 247.7 196.2 249.5 199S252.8 206.7 254 211S255.9 220.2 256.6 225S257.7 235 258 240S258.5 250.3 258.4 255S258.2 263.8 257.6 268S256.1 276.6 255 280S252.3 286.5 251 288.6S247 292.8 247 292.8S245.9 287.8 245.4 284S244.6 274.8 244.2 270S243.4 260 243 255S242.3 244.8 242 240S241.1 230.3 241 226S241.3 217.7 241.6 214S242.4 207.3 242.6 204S241.8 194.8 243 194Z"/>
+<path fill="none" stroke="#c876cf" stroke-width="0.9" opacity=".8" d="M256 222C256.3 225 257.3 234.5 257.6 240S258.1 250.3 258 255S257.8 263.8 257.2 268S255.7 276.6 254.6 280S251.3 287.2 250.6 288.6"/>
+</g>
+
+<!-- ===================== 6. SKIRT (+ frost ferns) ===================== -->
+<g class="elza-skirt">
+<path fill="url(#elza-skirt)" d="M212 222C215.2 220.9 223.1 220.9 228 221S239.1 220.3 241.4 222.6S241.7 230.4 241.8 235S242.2 245 242.3 250S242.6 260 242.6 265S242.6 275 242.6 280S242.5 290 242.4 295S242 305 241.8 310S241.4 320 241.2 325S240.9 335.5 240.6 340S240.1 348.9 239.6 352S238.7 356.9 237.6 358.6S234.9 361.5 233 362.2S228.3 363.1 226 363S221.3 362.2 219 361.6S214.3 360 212 359.1S207.3 357.1 205 356.3S200.5 354.7 198 354.3S192.7 353.9 190 353.7S184.4 353.3 182 352.9S177.4 352 175.5 351.1S171.9 349 170.5 347.6S168.1 344.2 167 342.7S165.2 339.6 164 338.6S161.8 337.4 160 336.7S155.8 335.5 153.5 334.7S148.8 332.9 146.5 331.7S141.8 329.3 139.5 327.7S135 324.1 133 321.9S129.2 317.2 127.6 314.7S124.6 309.3 123.4 306.7S121.2 301.2 120.4 299S118.8 293.4 118.8 293.4S123.5 292 126 291.2S131.2 289.6 134 288.6S140 286.3 143 285S149 282.3 152 280.6S158 277.1 161 275S167 270.7 170 268.2S176.1 262.8 179 260S184.8 254.3 187.5 251.5S192.9 245.8 195.5 243S200.8 237.1 203 234.5S207.1 229.6 208.6 227.5S208.8 223.1 212 222Z"/>
+<path fill="url(#elza-hemin)" d="M146.6 322C147.9 321.5 150.6 322.7 152.6 323.6S156.9 325.8 158.6 327.4S162 331.2 163 333S164.9 337.8 164.4 338.4S161.8 337.4 160 336.8S155.6 335.7 153.5 334.8S149 332.6 147.6 331.2S145.2 327.9 145 326.4S145.3 322.5 146.6 322Z"/>
+<use href="#elza-s25" stroke="#5a7ec8" stroke-width="15" opacity="0.07"/>
+<use href="#elza-s25" stroke="#5a7ec8" stroke-width="9.3" opacity="0.09"/>
+<use href="#elza-s25" stroke="#5a7ec8" stroke-width="4.5" opacity="0.15"/>
+<use href="#elza-s26" stroke="#b6e3fd" stroke-width="12" opacity="0.07"/>
+<use href="#elza-s26" stroke="#b6e3fd" stroke-width="7.44" opacity="0.09"/>
+<use href="#elza-s26" stroke="#b6e3fd" stroke-width="3.6" opacity="0.15"/>
+<use href="#elza-s27" stroke="#c4ebff" stroke-width="4.5" opacity="0.11"/>
+<use href="#elza-s27" stroke="#c4ebff" stroke-width="2.79" opacity="0.15"/>
+<use href="#elza-s27" stroke="#c4ebff" stroke-width="1.35" opacity="0.25"/>
+<use href="#elza-s28" stroke="#5a74c6" stroke-width="6" opacity="0.09"/>
+<use href="#elza-s28" stroke="#5a74c6" stroke-width="3.72" opacity="0.12"/>
+<use href="#elza-s28" stroke="#5a74c6" stroke-width="1.8" opacity="0.2"/>
+<use href="#elza-s29" stroke="#8a9de2" stroke-width="10" opacity="0.06"/>
+<use href="#elza-s29" stroke="#8a9de2" stroke-width="6.2" opacity="0.07"/>
+<use href="#elza-s29" stroke="#8a9de2" stroke-width="3" opacity="0.12"/>
+<use href="#elza-s30" stroke="#5f86cc" stroke-width="9" opacity="0.05"/>
+<use href="#elza-s30" stroke="#5f86cc" stroke-width="5.58" opacity="0.07"/>
+<use href="#elza-s30" stroke="#5f86cc" stroke-width="2.7" opacity="0.11"/>
+<use href="#elza-s31" stroke="#5c7cc8" stroke-width="3.4" opacity="0.08"/>
+<use href="#elza-s31" stroke="#5c7cc8" stroke-width="2.11" opacity="0.1"/>
+<use href="#elza-s31" stroke="#5c7cc8" stroke-width="1.02" opacity="0.17"/>
+<g class="elza-frost">
+<path fill="#b4bcf4" opacity=".8" d="M126.6 317.6C126.6 317.6 139.3 309.4 145.4 304.9S163 290.6 163 290.6S150.3 298.8 144.2 303.3S126.6 317.6 126.6 317.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M128.8 316C128.8 316 132.2 309.4 133.4 306S136.1 295.3 136.1 295.3S132.7 301.8 131.5 305.3S128.8 316 128.8 316Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M128.8 316C128.8 316 136.2 316.7 139.8 316.5S150.7 315 150.7 315S143.4 314.3 139.7 314.4S128.8 316 128.8 316Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M137 309.9C137 309.9 140.2 304.1 141.3 301.1S143.5 291.6 143.5 291.6S140.4 297.3 139.3 300.4S137 309.9 137 309.9Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M137 309.9C137 309.9 143.5 310.6 146.8 310.5S156.4 309 156.4 309S149.9 308.2 146.7 308.4S137 309.9 137 309.9Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M145.3 303.7C145.3 303.7 148.1 298.8 149.1 296.1S150.9 287.9 150.9 287.9S148 292.8 147.1 295.4S145.3 303.7 145.3 303.7Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M145.3 303.7C145.3 303.7 150.9 304.5 153.7 304.4S162.1 303 162.1 303S156.5 302.2 153.7 302.3S145.3 303.7 145.3 303.7Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M153.5 297.6C153.5 297.6 156.1 293.5 156.9 291.2S158.3 284.2 158.3 284.2S155.7 288.3 154.9 290.5S153.5 297.6 153.5 297.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M153.5 297.6C153.5 297.6 158.3 298.5 160.7 298.3S167.8 297 167.8 297S163 296.1 160.6 296.3S153.5 297.6 153.5 297.6Z"/>
+<path fill="#b4bcf4" opacity=".7" d="M121.8 301.4C121.8 301.4 131.4 297.2 136.1 294.7S149.6 286.6 149.6 286.6S140 290.8 135.3 293.3S121.8 301.4 121.8 301.4Z"/>
+<path fill="#b4bcf4" opacity=".7" d="M123.5 300.5C123.5 300.5 126.2 297.1 127.2 295.2S129.5 289.2 129.5 289.2S126.7 292.6 125.7 294.4S123.5 300.5 123.5 300.5Z"/>
+<path fill="#b4bcf4" opacity=".7" d="M123.5 300.5C123.5 300.5 127.6 301.8 129.8 302S136.2 301.8 136.2 301.8S132.1 300.6 129.9 300.3S123.5 300.5 123.5 300.5Z"/>
+<path fill="#b4bcf4" opacity=".7" d="M142.4 290.4C142.4 290.4 144.4 288.4 145.1 287.2S146.3 283.1 146.3 283.1S144.2 285.1 143.6 286.4S142.4 290.4 142.4 290.4Z"/>
+<path fill="#b4bcf4" opacity=".7" d="M142.4 290.4C142.4 290.4 145 291.6 146.4 291.7S150.7 291.3 150.7 291.3S148 290.2 146.6 290S142.4 290.4 142.4 290.4Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M171 339.4C171 339.4 179.3 329.7 183.1 324.6S193.6 308.6 193.6 308.6S185.3 318.3 181.5 323.4S171 339.4 171 339.4Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M172.4 337.6C172.4 337.6 173.6 331.4 173.8 328.3S173.1 319 173.1 319S171.8 325.2 171.7 328.3S172.4 337.6 172.4 337.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M172.4 337.6C172.4 337.6 178.5 336.5 181.4 335.4S189.8 331.3 189.8 331.3S183.6 332.4 180.7 333.4S172.4 337.6 172.4 337.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M177.5 330.6C177.5 330.6 178.7 325.2 178.9 322.4S178.1 314.2 178.1 314.2S176.9 319.6 176.8 322.4S177.5 330.6 177.5 330.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M177.5 330.6C177.5 330.6 183 329.7 185.5 328.8S192.9 325 192.9 325S187.4 325.9 184.8 326.8S177.5 330.6 177.5 330.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M182.6 323.6C182.6 323.6 183.8 318.9 183.9 316.5S183.2 309.4 183.2 309.4S181.9 314.1 181.8 316.5S182.6 323.6 182.6 323.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M182.6 323.6C182.6 323.6 187.4 323 189.6 322.2S196 318.8 196 318.8S191.2 319.4 188.9 320.2S182.6 323.6 182.6 323.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M187.7 316.6C187.7 316.6 188.9 312.6 189 310.6S188.2 304.6 188.2 304.6S187 308.6 186.9 310.6S187.7 316.6 187.7 316.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M187.7 316.6C187.7 316.6 191.9 316.2 193.7 315.6S199.1 312.5 199.1 312.5S194.9 312.9 193 313.6S187.7 316.6 187.7 316.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M201.8 352.4C201.8 352.4 207.4 343.2 209.8 338.4S216 323.6 216 323.6S210.4 332.8 208 337.6S201.8 352.4 201.8 352.4Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M202.7 350.7C202.7 350.7 202.9 345.4 202.6 342.8S200.6 335.2 200.6 335.2S200.3 340.5 200.6 343.1S202.7 350.7 202.7 350.7Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M202.7 350.7C202.7 350.7 207.7 349 209.9 347.7S216.2 342.9 216.2 342.9S211.2 344.7 208.9 345.9S202.7 350.7 202.7 350.7Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M205.9 344.1C205.9 344.1 206.2 339.5 205.9 337.2S204 330.5 204 330.5S203.6 335.2 204 337.5S205.9 344.1 205.9 344.1Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M205.9 344.1C205.9 344.1 210.3 342.7 212.3 341.6S217.8 337.3 217.8 337.3S213.3 338.7 211.3 339.9S205.9 344.1 205.9 344.1Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M209.1 337.6C209.1 337.6 209.5 333.5 209.3 331.6S207.5 325.8 207.5 325.8S207 329.9 207.3 331.8S209.1 337.6 209.1 337.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M209.1 337.6C209.1 337.6 213 336.5 214.8 335.5S219.5 331.7 219.5 331.7S215.5 332.8 213.8 333.8S209.1 337.6 209.1 337.6Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M212.3 331.1C212.3 331.1 212.8 327.6 212.6 325.9S210.9 321.1 210.9 321.1S210.4 324.5 210.6 326.2S212.3 331.1 212.3 331.1Z"/>
+<path fill="#b4bcf4" opacity=".8" d="M212.3 331.1C212.3 331.1 215.7 330.3 217.2 329.4S221.1 326.1 221.1 326.1S217.7 326.9 216.2 327.7S212.3 331.1 212.3 331.1Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M229 356.6C229 356.6 231.7 348.2 232.7 344S235 331 235 331S232.3 339.4 231.3 343.6S229 356.6 229 356.6Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M229.4 355.1C229.4 355.1 228.8 351.5 228.2 349.8S225.6 345.1 225.6 345.1S226.1 348.7 226.8 350.3S229.4 355.1 229.4 355.1Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M229.4 355.1C229.4 355.1 232.5 353.2 233.8 352S237.2 347.8 237.2 347.8S234.1 349.7 232.8 350.9S229.4 355.1 229.4 355.1Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M231.4 346.4C231.4 346.4 231.1 343.3 230.5 342S228.3 338.1 228.3 338.1S228.6 341.1 229.1 342.5S231.4 346.4 231.4 346.4Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M231.4 346.4C231.4 346.4 234.1 344.9 235.2 343.9S237.9 340.4 237.9 340.4S235.2 341.8 234.1 342.8S231.4 346.4 231.4 346.4Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M233.4 337.7C233.4 337.7 233.3 335.2 232.9 334.1S231 331.2 231 331.2S231.1 333.6 231.5 334.7S233.4 337.7 233.4 337.7Z"/>
+<path fill="#b4bcf4" opacity=".6" d="M233.4 337.7C233.4 337.7 235.7 336.6 236.5 335.8S238.5 332.9 238.5 332.9S236.3 334 235.5 334.7S233.4 337.7 233.4 337.7Z"/>
+<ellipse cx="161" cy="280.6" rx="1.9" ry="1.9" fill="url(#elza-f3)"/>
+<ellipse cx="178.2" cy="297" rx="1.7" ry="1.7" fill="url(#elza-f3)"/>
+<ellipse cx="207" cy="303" rx="1.3" ry="1.3" fill="url(#elza-f3)"/>
+</g>
+</g>
+
+<!-- ===================== 7. BODICE ===================== -->
+<g class="elza-bodice">
+<path fill="url(#elza-bodice)" d="M207.6 196.6C208.3 195.3 211.1 194.2 213 193.4S217 192.1 219 191.6S223.2 190.6 225 190.2S228.1 189.2 229.5 188.9S232.1 188.4 233.5 188.3S236.6 188.3 238 188.6S240.8 189.3 242 189.8S244.4 190.9 245.2 191.6S246.6 193 246.9 194S247.4 196 247.3 197.5S246.9 200.9 246.5 203S245.3 207.8 244.7 210S243.3 214.2 242.7 216S241.4 219.1 241.1 221S241.7 225.4 240.9 227.4S238.1 231.1 236.6 233S231.8 239 231.8 239S228.9 235.5 227 234S222.8 231 220.5 229.8S214.2 228.4 213.2 226.6S214.4 221.3 214.4 219S213.6 215 213 213S211.7 209 211 207S209.6 202.7 209 201S206.9 197.9 207.6 196.6Z"/>
+<path fill="url(#elza-bodice2)" d="M207.6 196.6C208.3 195.3 211.1 194.2 213 193.4S217 192.1 219 191.6S223.2 190.6 225 190.2S228.1 189.2 229.5 188.9S232.1 188.4 233.5 188.3S236.6 188.3 238 188.6S240.8 189.3 242 189.8S244.4 190.9 245.2 191.6S246.6 193 246.9 194S247.4 196 247.3 197.5S246.9 200.9 246.5 203S245.3 207.8 244.7 210S243.3 214.2 242.7 216S241.4 219.1 241.1 221S241.7 225.4 240.9 227.4S238.1 231.1 236.6 233S231.8 239 231.8 239S228.9 235.5 227 234S222.8 231 220.5 229.8S214.2 228.4 213.2 226.6S214.4 221.3 214.4 219S213.6 215 213 213S211.7 209 211 207S209.6 202.7 209 201S206.9 197.9 207.6 196.6Z"/>
+<g class="elza-pleats">
+<path fill="none" stroke="#cdeefb" stroke-width="0.7" opacity=".9" d="M219.6 192.2C220.2 194.5 222 201.3 223.5 206S227.8 218 228.6 220.4"/>
+<path fill="none" stroke="#cdeefb" stroke-width="0.7" opacity=".9" d="M222.2 192.2C222.8 194.5 224.2 201.3 225.5 206S229.2 218 230 220.4"/>
+<path fill="none" stroke="#cdeefb" stroke-width="0.7" opacity=".9" d="M224.8 192.2C225.2 194.5 226.4 201.3 227.5 206S230.8 218 231.4 220.4"/>
+<path fill="none" stroke="#d8f3fd" stroke-width="0.7" opacity=".8" d="M244.2 192.6C243.9 194.8 243.1 201.4 242.3 206S239.9 218 239.4 220.4"/>
+<path fill="none" stroke="#d8f3fd" stroke-width="0.7" opacity=".8" d="M241.8 192.6C241.5 194.8 240.9 201.4 240.2 206S238 218 237.6 220.4"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".8" d="M229 196L233.6 199.2L238.6 196"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".6" d="M229.4 200.4L233.6 197.2L238.2 200.4"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".8" d="M229.5 200.6L233.6 203.8L238.3 200.6"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".6" d="M229.9 205L233.6 201.8L237.9 205"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".8" d="M230 205.2L233.6 208.4L238 205.2"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".6" d="M230.4 209.6L233.6 206.4L237.6 209.6"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".8" d="M230.5 209.8L233.6 213L237.7 209.8"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".6" d="M230.9 214.2L233.6 211L237.3 214.2"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".8" d="M231 214.4L233.6 217.6L237.4 214.4"/>
+<path fill="none" stroke="#c6ebfa" stroke-width="0.55" opacity=".6" d="M231.4 218.8L233.6 215.6L237 218.8"/>
+</g>
+<path fill="none" stroke="#4f7fbe" stroke-width="0.9" opacity=".7" d="M214.4 219.6C215.5 219.8 218.7 220.5 221 220.8S225.8 221.4 228 221.5S231.8 221.5 234 221.3S239.8 220.4 241 220.2"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M217 221.6L217.8 227"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M220.6 221.6L221.5 228.5"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M224.2 221.6L225.2 230"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M227.8 221.6L229 231.5"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M231.4 221.6L232.7 230"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M235 221.6L236.4 228.5"/>
+<path fill="none" stroke="#c9ecfb" stroke-width="0.6" opacity=".7" d="M238.6 221.6L240.1 227"/>
+<path fill="none" stroke="#4472b4" stroke-width="1" opacity=".8" d="M213.6 226.6C214.4 227 219 229 220.5 229.8S225.7 233 227 234S230.7 238.9 231.8 238.8S235.6 234.3 236.6 233S240.4 228 240.9 227.4"/>
+<path fill="none" stroke="#f1ebff" stroke-width="1.5" d="M209.6 195.8C210.2 195.4 211.8 194.2 213.4 193.5S217.1 192.2 219 191.7S223.2 190.8 225 190.3S228.1 189.3 229.5 189S232.1 188.5 233.5 188.4S236.6 188.4 238 188.7S240.8 189.4 242 189.9S244.3 191 245.1 191.7S246.4 193.1 246.7 194S246.9 196.5 247 197"/>
+</g>
+
+<!-- ===================== 8. NEAR ARM ===================== -->
+<g class="arm-l">
+<path fill="url(#elza-sleevel)" d="M201 189C203.9 188.4 211.9 189.3 213 191S209.7 196.7 207.6 199.4S203.2 204.3 200.4 207.2S193.8 213.7 190.6 217S184.2 223.8 181.4 227S175.4 233.8 173.6 236S171.6 239.8 170.6 240.2S168.4 239.3 167.4 238.6S165.4 236.8 164.8 235.8S163.2 234.3 163.6 232.8S165.8 229.3 167.4 227S171 221.6 173 219S177.3 213.7 179.4 211.4S183.5 207 185.4 205S188.9 201.3 190.6 199.6S193.7 196.4 195.4 194.6S198.1 189.6 201 189Z"/>
+<use href="#elza-s32" stroke="#f4f5ff" stroke-width="2.2" opacity="0.18"/>
+<use href="#elza-s32" stroke="#f4f5ff" stroke-width="1.36" opacity="0.24"/>
+<use href="#elza-s32" stroke="#f4f5ff" stroke-width="0.66" opacity="0.4"/>
+<use href="#elza-s33" stroke="#9a9bdc" stroke-width="3.4" opacity="0.09"/>
+<use href="#elza-s33" stroke="#9a9bdc" stroke-width="2.11" opacity="0.12"/>
+<use href="#elza-s33" stroke="#9a9bdc" stroke-width="1.02" opacity="0.2"/>
+<use href="#elza-s34" stroke="#7f7cc6" stroke-width="5" opacity="0.11"/>
+<use href="#elza-s34" stroke="#7f7cc6" stroke-width="3.1" opacity="0.15"/>
+<use href="#elza-s34" stroke="#7f7cc6" stroke-width="1.5" opacity="0.25"/>
+<path fill="#f9c2ba" stroke="#ffe6e2" stroke-width=".8" stroke-opacity=".6" d="M164.4 233C163.1 232.7 162 234.6 160.4 235.4S156.6 237 155 237.8S151.9 239.6 150.6 240.4S148.2 241.8 147.4 242.4S145.9 243.6 145.6 244.2S145.6 245.8 145.6 245.8S144.7 246.5 144.6 247S144.8 248.8 144.8 248.8S144.6 249.7 144.9 250.2S145.7 251.3 146.4 251.6S148.3 251.9 149.4 251.8S151.7 251.3 153 250.8S156 249.4 157.2 249S159.6 247.9 160.2 248.2S160.6 249.8 161 250.6S161.9 252.3 162.4 252.8S163.6 253.5 164.2 253.4S165.4 252.8 165.8 252S166.4 249.9 166.8 248.6S167.7 245.7 168.2 244.4S170 241.8 170 240.6S168.9 238.3 168 237S165.7 233.3 164.4 233Z"/>
+<path fill="url(#elza-handl)" d="M164.4 233C163.1 232.7 162 234.6 160.4 235.4S156.6 237 155 237.8S151.9 239.6 150.6 240.4S148.2 241.8 147.4 242.4S145.9 243.6 145.6 244.2S145.6 245.8 145.6 245.8S144.7 246.5 144.6 247S144.8 248.8 144.8 248.8S144.6 249.7 144.9 250.2S145.7 251.3 146.4 251.6S148.3 251.9 149.4 251.8S151.7 251.3 153 250.8S156 249.4 157.2 249S159.6 247.9 160.2 248.2S160.6 249.8 161 250.6S161.9 252.3 162.4 252.8S163.6 253.5 164.2 253.4S165.4 252.8 165.8 252S166.4 249.9 166.8 248.6S167.7 245.7 168.2 244.4S170 241.8 170 240.6S168.9 238.3 168 237S165.7 233.3 164.4 233Z"/>
+<use href="#elza-s35" stroke="#e79aa9" stroke-width="1.6" opacity="0.11"/>
+<use href="#elza-s35" stroke="#e79aa9" stroke-width="0.99" opacity="0.15"/>
+<use href="#elza-s35" stroke="#e79aa9" stroke-width="0.48" opacity="0.25"/>
+<use href="#elza-s36" stroke="#e79aa9" stroke-width="1.4" opacity="0.11"/>
+<use href="#elza-s36" stroke="#e79aa9" stroke-width="0.87" opacity="0.15"/>
+<use href="#elza-s36" stroke="#e79aa9" stroke-width="0.42" opacity="0.25"/>
+<use href="#elza-s37" stroke="#e48c9d" stroke-width="1" opacity="0.2"/>
+<use href="#elza-s37" stroke="#e48c9d" stroke-width="0.5" opacity="0.25"/>
+<use href="#elza-s38" stroke="#e48c9d" stroke-width="1" opacity="0.2"/>
+<use href="#elza-s38" stroke="#e48c9d" stroke-width="0.5" opacity="0.25"/>
+<use href="#elza-s39" stroke="#e48c9d" stroke-width="1" opacity="0.2"/>
+<use href="#elza-s39" stroke="#e48c9d" stroke-width="0.5" opacity="0.25"/>
+<use href="#elza-s40" stroke="#fff0ec" stroke-width="1.8" opacity="0.13"/>
+<use href="#elza-s40" stroke="#fff0ec" stroke-width="1.12" opacity="0.18"/>
+<use href="#elza-s40" stroke="#fff0ec" stroke-width="0.54" opacity="0.3"/>
+</g>
+
+<!-- ===================== 9. NAPE HAIR, NECK, CAPE COLLAR + CLASP ===================== -->
+<g class="elza-collar">
+<path fill="url(#elza-nape)" d="M162 142C161.7 144.7 166.1 149.2 168 152S171.4 156.6 173.4 158.8S177.6 163.2 180 165.2S185.3 169.3 188 171S193.3 174.1 196 175.2S201 177.5 204 177.6S212 178.3 214 176S217.7 168 216 164S209 156 204 152S191.7 142.7 186 140S174 135.7 170 136S162.3 139.3 162 142Z"/>
+<use href="#elza-s41" stroke="#e6c49e" stroke-width="2.4" opacity="0.11"/>
+<use href="#elza-s41" stroke="#e6c49e" stroke-width="1.49" opacity="0.15"/>
+<use href="#elza-s41" stroke="#e6c49e" stroke-width="0.72" opacity="0.25"/>
+<path fill="url(#elza-neck)" d="M215 162C216.7 161 232.1 161.1 234 163S234.2 179.3 233.6 181S229.2 180.4 228 180S223.1 177.3 222 176.6S217.3 174.1 216.6 172.6S213.3 163 215 162Z"/>
+<path fill="url(#elza-neckdk)" d="M214 162C216.2 161.4 233.8 162.1 236 163S237 169.9 236 170.6S228.2 169.8 226 169.6S215.2 169.6 214 168.8S211.8 162.6 214 162Z"/>
+<path fill="url(#elza-colin)" d="M206.4 165.4C208.2 164.9 216.6 164.2 218 165S217.7 170.5 218.4 172S222.4 176.4 224 177.6S231 180.8 231.6 181.6S230.9 184.4 229 184S219.1 179.5 216 178.6S204.9 177 203 176.4S200.4 174.3 200.4 173.4S202.7 170.2 203.4 169.2S204.6 165.9 206.4 165.4Z"/>
+<path fill="url(#elza-colr)" d="M232.6 168.6C233.2 167.8 236.9 170.3 238 171S241.3 173.4 242 174.4S243.4 177.4 243.6 179S244.3 186.3 243.6 187.4S239.2 188.3 238 188.2S234.2 187.8 233.6 186.6S233.1 180.2 233 178S232 169.4 232.6 168.6Z"/>
+<path fill="none" stroke="#5f0f38" stroke-width="1" opacity=".8" d="M242.6 178C242.6 179.5 242.8 185.5 242.8 187"/>
+<path fill="url(#elza-band)" d="M231.4 181.6C230.5 180.8 227.7 180.2 226 179.6S222.7 178.3 221 177.8S217.8 177 216 176.6S212 175.6 210 175.2S205.6 174.4 204 174.2S201.5 173.4 200.2 174S197.6 176.4 196 177.8S192.3 181 190.5 182.5S186.7 185.3 185 186.7S181.8 189.4 180.5 190.6S178 192.5 177.2 193.6S175.7 196.2 175.6 197.2S175.9 199.2 176.8 199.6S179.3 199.8 181 199.4S184.7 197.8 186.7 197.2S190.8 196.1 193 195.6S197.8 194.6 200 194.2S204 193.4 206 193S210.3 192.1 212.2 191.6S215.9 190.6 217.6 190S221 188.8 222.6 188.2S225.5 186.8 227 186.2S230.7 185.4 231.4 184.6S232.3 182.4 231.4 181.6Z"/>
+<path fill="url(#elza-band2)" d="M231.4 181.6C230.5 180.8 227.7 180.2 226 179.6S222.7 178.3 221 177.8S217.8 177 216 176.6S212 175.6 210 175.2S205.6 174.4 204 174.2S201.5 173.4 200.2 174S197.6 176.4 196 177.8S192.3 181 190.5 182.5S186.7 185.3 185 186.7S181.8 189.4 180.5 190.6S178 192.5 177.2 193.6S175.7 196.2 175.6 197.2S175.9 199.2 176.8 199.6S179.3 199.8 181 199.4S184.7 197.8 186.7 197.2S190.8 196.1 193 195.6S197.8 194.6 200 194.2S204 193.4 206 193S210.3 192.1 212.2 191.6S215.9 190.6 217.6 190S221 188.8 222.6 188.2S225.5 186.8 227 186.2S230.7 185.4 231.4 184.6S232.3 182.4 231.4 181.6Z"/>
+<use href="#elza-s42" stroke="#5c0f5f" stroke-width="2" opacity="0.13"/>
+<use href="#elza-s42" stroke="#5c0f5f" stroke-width="1.24" opacity="0.18"/>
+<use href="#elza-s42" stroke="#5c0f5f" stroke-width="0.6" opacity="0.3"/>
+<use href="#elza-s43" stroke="#ea83dc" stroke-width="1.7" opacity="0.18"/>
+<use href="#elza-s43" stroke="#ea83dc" stroke-width="1.05" opacity="0.24"/>
+<use href="#elza-s43" stroke="#ea83dc" stroke-width="0.51" opacity="0.4"/>
+<use href="#elza-s44" stroke="#d868cb" stroke-width="3.4" opacity="0.1"/>
+<use href="#elza-s44" stroke="#d868cb" stroke-width="2.11" opacity="0.14"/>
+<use href="#elza-s44" stroke="#d868cb" stroke-width="1.02" opacity="0.23"/>
+<path fill="url(#elza-clasp)" stroke="#8f3f24" stroke-width=".4" stroke-opacity=".4" d="M231.5 180.8C231.9 180.2 232.9 179.6 233.6 179.6S235.3 180 235.7 180.6S236.2 182.5 236.2 183.4S236.1 185.2 235.7 185.8S234.3 186.7 233.6 186.7S231.9 186.2 231.5 185.6S231 184 231 183.2S231.1 181.4 231.5 180.8Z"/>
+<ellipse cx="232.6" cy="181.6" rx="1.1" ry=".8" fill="#fff0cf" opacity=".9"/>
+</g>
+
+<!-- ===================== 10. PLAIT (over the shoulder; its top tucks under the jaw) ===================== -->
+<g class="elza-braid">
+<path fill="url(#elza-braid)" d="M258 164C260.6 165.3 260 169.3 260.6 172S261.2 177.5 261.4 180S261.8 184.8 261.6 187S260 191.5 260 193.5S261.3 197.2 261.4 199S261.3 202.9 260.8 204.6S258.8 207.8 258.6 209.4S259.6 212.5 259.6 214S259.1 217.2 258.6 218.6S256.7 221.2 256.4 222.4S256.9 224.7 256.6 226S255.4 228.7 254.6 230S251.6 233.8 251.6 233.8S250.1 230.9 249.6 229.6S249 227.3 248.6 226S247.5 223.2 247.4 222S247.6 219.9 247.8 219S248.9 217.8 248.8 216.6S247.6 213.7 247.2 212S246.5 208.2 246.6 206.6S248.2 204.2 248 202.6S246.1 198.8 245.6 197S245.1 193.1 245.2 191.5S246.6 189.3 246.4 187.6S244.5 183.6 244 181S243.4 174.8 243.6 172S242.6 165.3 245 164S255.4 162.7 258 164Z"/>
+<path fill="url(#elza-braid2)" d="M258 164C260.6 165.3 260 169.3 260.6 172S261.2 177.5 261.4 180S261.8 184.8 261.6 187S260 191.5 260 193.5S261.3 197.2 261.4 199S261.3 202.9 260.8 204.6S258.8 207.8 258.6 209.4S259.6 212.5 259.6 214S259.1 217.2 258.6 218.6S256.7 221.2 256.4 222.4S256.9 224.7 256.6 226S255.4 228.7 254.6 230S251.6 233.8 251.6 233.8S250.1 230.9 249.6 229.6S249 227.3 248.6 226S247.5 223.2 247.4 222S247.6 219.9 247.8 219S248.9 217.8 248.8 216.6S247.6 213.7 247.2 212S246.5 208.2 246.6 206.6S248.2 204.2 248 202.6S246.1 198.8 245.6 197S245.1 193.1 245.2 191.5S246.6 189.3 246.4 187.6S244.5 183.6 244 181S243.4 174.8 243.6 172S242.6 165.3 245 164S255.4 162.7 258 164Z"/>
+<use href="#elza-s45" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s45" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s45" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s46" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s46" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s46" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<use href="#elza-s47" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s47" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s47" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s48" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s48" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s48" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<use href="#elza-s49" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s49" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s49" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s50" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s50" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s50" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<use href="#elza-s51" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s51" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s51" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s52" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s52" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s52" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<use href="#elza-s53" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s53" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s53" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s54" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s54" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s54" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<use href="#elza-s55" stroke="#c99d75" stroke-width="3" opacity="0.15"/>
+<use href="#elza-s55" stroke="#c99d75" stroke-width="2.1" opacity="0.18"/>
+<use href="#elza-s55" stroke="#c99d75" stroke-width="1.26" opacity="0.21"/>
+<use href="#elza-s56" stroke="#fdf6e7" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s56" stroke="#fdf6e7" stroke-width="1.82" opacity="0.15"/>
+<use href="#elza-s56" stroke="#fdf6e7" stroke-width="1.09" opacity="0.17"/>
+<ellipse cx="256.4" cy="181.6" rx="3" ry="6" fill="url(#elza-f4)"/>
+<ellipse cx="256.6" cy="200.4" rx="2.8" ry="3.6" fill="url(#elza-f4)" transform="rotate(-20 256.6 200.4)"/>
+<ellipse cx="249.8" cy="195" rx="2.4" ry="3.4" fill="url(#elza-f4)" transform="rotate(20 249.8 195)"/>
+<ellipse cx="255.6" cy="214.6" rx="2.4" ry="3" fill="url(#elza-f4)" transform="rotate(-20 255.6 214.6)"/>
+<ellipse cx="250.4" cy="209.6" rx="2.2" ry="3" fill="url(#elza-f4)" transform="rotate(20 250.4 209.6)"/>
+<ellipse cx="253" cy="228" rx="2" ry="2.6" fill="url(#elza-f4)"/>
+<use href="#elza-s57" stroke="#c69a6d" stroke-width="3" opacity="0.11"/>
+<use href="#elza-s57" stroke="#c69a6d" stroke-width="2.1" opacity="0.14"/>
+<use href="#elza-s57" stroke="#c69a6d" stroke-width="1.26" opacity="0.16"/>
+</g>
+
+<!-- ===================== 11. HEAD - ear, face, hair, brows, eyes ===================== -->
+<g class="elza-head">
+<path fill="url(#elza-ear)" d="M165.5 120.6C163.1 120.6 161.9 120.9 160.5 121.6S157.8 123.4 156.8 124.6S155.2 127.3 154.8 129S154.3 132.7 154.4 134.5S154.9 138.3 155.6 140S157.2 143.3 158.4 144.6S161 146.9 162.6 147.6S166.2 148.8 168 148.9S171.8 148.8 173.5 148.3S176.9 147.4 178 146S179.8 143 180 140S179.8 131.1 179 128S177.2 122.7 175 121.5S167.9 120.6 165.5 120.6Z"/>
+<path fill="url(#elza-earin)" opacity=".8" d="M162 124.8C162.9 123.7 165 123.5 166.5 123.4S169.9 123.2 171 124S172.6 126.5 173 128S172.9 131.5 173.3 133S175 135.9 175.2 137.2S175 139.9 174.2 140.6S171.8 141.4 170.5 141.2S167.5 140.3 166.2 139.4S163.7 137.2 162.8 135.6S160.9 131.8 160.8 130S161.1 125.9 162 124.8Z"/>
+<ellipse cx="170" cy="135.4" rx="3.6" ry="4.4" fill="url(#elza-f5)"/>
+<path fill="none" stroke="#f8cdd4" stroke-width="1.1" opacity=".3" d="M158.3 127.5C158 128.2 156.8 130.2 156.6 132S156.6 136.6 157.2 138.5S159.5 142.6 160 143.4"/>
+<path fill="url(#elza-skin)" d="M240 72C246.7 72.2 256 72 262 74S272.7 80 276 84S280.7 93.3 282 98S283.3 107.5 283.6 112S283.9 121.5 283.9 125S283.9 130.7 283.6 133S282.9 137.3 282.2 139S280.4 142.1 279.6 143.4S278.1 145.8 277.4 147S276.5 149.2 275.6 150.6S273.4 153.7 271.8 155.3S268.2 158.7 265.8 160.2S260.6 163.1 257.6 164.3S251.3 166.6 248 167.3S241.3 168.6 238 168.8S231.2 168.7 228 168.4S221.9 167.5 218.6 166.8S211.8 165.2 208.4 164.1S201.5 161.6 198.4 160.1S192.3 156.8 190 155.2S185.9 151.8 184.3 150.4S181.8 148 180.6 146.6S178.2 144 177.4 142.2S175.9 138.5 175.5 136S175.1 130.3 175.2 127S175.2 120.2 176.2 116S178.7 106.7 181 102S186 92 190 88S199.7 80.5 205 78S216.2 74 222 73S233.3 71.8 240 72Z"/>
+<path fill="url(#elza-skinrim)" d="M240 72C246.7 72.2 256 72 262 74S272.7 80 276 84S280.7 93.3 282 98S283.3 107.5 283.6 112S283.9 121.5 283.9 125S283.9 130.7 283.6 133S282.9 137.3 282.2 139S280.4 142.1 279.6 143.4S278.1 145.8 277.4 147S276.5 149.2 275.6 150.6S273.4 153.7 271.8 155.3S268.2 158.7 265.8 160.2S260.6 163.1 257.6 164.3S251.3 166.6 248 167.3S241.3 168.6 238 168.8S231.2 168.7 228 168.4S221.9 167.5 218.6 166.8S211.8 165.2 208.4 164.1S201.5 161.6 198.4 160.1S192.3 156.8 190 155.2S185.9 151.8 184.3 150.4S181.8 148 180.6 146.6S178.2 144 177.4 142.2S175.9 138.5 175.5 136S175.1 130.3 175.2 127S175.2 120.2 176.2 116S178.7 106.7 181 102S186 92 190 88S199.7 80.5 205 78S216.2 74 222 73S233.3 71.8 240 72Z"/>
+<ellipse cx="252" cy="140" rx="15" ry="9" fill="url(#elza-f6)"/>
+<ellipse cx="238" cy="100" rx="20" ry="12" fill="url(#elza-f7)"/>
+<ellipse cx="240" cy="161" rx="16" ry="6" fill="url(#elza-f8)"/>
+<path fill="none" stroke="#cf7c86" stroke-width="8" opacity=".1" d="M277 97.5C276 96.8 273.2 94.4 271 93.6S265.4 93.4 264 92.6S263.1 89.9 262.5 88.5S261.2 85.4 260.5 84S259.1 81.1 258 80S255.4 77.8 254 77.3S250.9 76.7 249.5 76.8S246.8 77.2 245.5 78S241.5 81.6 241.5 81.6S237.9 81.7 236 81.8S232 82.2 230 82.4S226 82.8 224 83S220 83.5 218 83.8S213.8 84.5 212 85S208.5 86.2 207 87S204.3 88.6 203 89.6S200.6 91.7 199.4 92.8S197.1 95.2 196 96.4S193.9 98.8 193 100S191.4 102.5 190.6 103.8S189.2 106.3 188.4 107.6S186.8 110.2 186 111.4S184.5 113.8 183.8 115S182.4 117.4 181.8 118.6S180.6 121.8 180.4 122.4"/>
+<path fill="none" stroke="#cf7c86" stroke-width="5" opacity=".1" d="M277 97.5C276 96.8 273.2 94.4 271 93.6S265.4 93.4 264 92.6S263.1 89.9 262.5 88.5S261.2 85.4 260.5 84S259.1 81.1 258 80S255.4 77.8 254 77.3S250.9 76.7 249.5 76.8S246.8 77.2 245.5 78S241.5 81.6 241.5 81.6S237.9 81.7 236 81.8S232 82.2 230 82.4S226 82.8 224 83S220 83.5 218 83.8S213.8 84.5 212 85S208.5 86.2 207 87S204.3 88.6 203 89.6S200.6 91.7 199.4 92.8S197.1 95.2 196 96.4S193.9 98.8 193 100S191.4 102.5 190.6 103.8S189.2 106.3 188.4 107.6S186.8 110.2 186 111.4S184.5 113.8 183.8 115S182.4 117.4 181.8 118.6S180.6 121.8 180.4 122.4"/>
+<path fill="none" stroke="#cf7c86" stroke-width="2.6" opacity=".2" d="M277 97.5C276 96.8 273.2 94.4 271 93.6S265.4 93.4 264 92.6S263.1 89.9 262.5 88.5S261.2 85.4 260.5 84S259.1 81.1 258 80S255.4 77.8 254 77.3S250.9 76.7 249.5 76.8S246.8 77.2 245.5 78S241.5 81.6 241.5 81.6S237.9 81.7 236 81.8S232 82.2 230 82.4S226 82.8 224 83S220 83.5 218 83.8S213.8 84.5 212 85S208.5 86.2 207 87S204.3 88.6 203 89.6S200.6 91.7 199.4 92.8S197.1 95.2 196 96.4S193.9 98.8 193 100S191.4 102.5 190.6 103.8S189.2 106.3 188.4 107.6S186.8 110.2 186 111.4S184.5 113.8 183.8 115S182.4 117.4 181.8 118.6S180.6 121.8 180.4 122.4"/>
+<path fill="url(#elza-pocket)" d="M242 76C244.7 74.7 258 74.3 262 76S265.4 83.1 266 86S266.7 92.5 265.5 93.5S261.2 93 259 92S254.7 88.9 252.5 87.5S247.8 85.5 246 83.6S239.3 77.3 242 76Z"/>
+<ellipse cx="196" cy="104" rx="9" ry="16" fill="url(#elza-f9)" transform="rotate(-25 196 104)"/>
+<ellipse cx="200.5" cy="145.5" rx="18" ry="12" fill="url(#elza-f10)"/>
+<ellipse cx="204.5" cy="141.2" rx="8.5" ry="4.8" fill="url(#elza-f11)"/>
+<ellipse cx="266.5" cy="147.6" rx="10.6" ry="7.5" fill="url(#elza-f12)"/>
+<ellipse cx="240.4" cy="143.4" rx="6.8" ry="3.5" fill="url(#elza-f13)"/>
+<ellipse cx="240.3" cy="138.4" rx="4.4" ry="3.2" fill="url(#elza-f14)"/>
+<ellipse cx="244.8" cy="144.2" rx="2.6" ry="1.8" fill="url(#elza-f15)"/>
+<path fill="#e98a9a" opacity=".5" stroke="#e98a9a" stroke-width="1.1" stroke-opacity=".5" d="M229.2 150.2C229.2 150.2 231.1 151.3 232.2 151.7S234.7 152.5 236 152.8S238.7 153.2 240 153.2S242.7 153 244 152.8S246.5 152.2 247.6 151.7S250.7 150 250.7 150S249.5 151.7 248.8 152.5S247.3 154.3 246.4 155S244.5 156.4 243.5 156.9S241.4 157.7 240.3 157.8S238.1 157.6 237.1 157.3S235.1 156.3 234.2 155.7S232.5 154.3 231.7 153.4S229.2 150.2 229.2 150.2Z"/>
+<path fill="url(#elza-mouth)" d="M229.2 149.5C229.2 149.5 231.1 150.6 232.2 151S234.7 151.8 236 152.1S238.7 152.5 240 152.5S242.7 152.3 244 152.1S246.5 151.5 247.6 151S250.7 149.3 250.7 149.3S249.5 151 248.8 151.8S247.3 153.6 246.4 154.3S244.5 155.7 243.5 156.2S241.4 157 240.3 157.1S238.1 156.9 237.1 156.6S235.1 155.7 234.2 155S232.5 153.6 231.7 152.7S229.2 149.5 229.2 149.5Z"/>
+<path fill="#cf3f5b" opacity=".8" d="M236.2 155.5C236.4 155.2 237.9 155 238.8 154.9S240.7 154.8 241.6 154.9S243.8 155.1 244 155.4S243.2 156.2 242.6 156.5S241 156.9 240.2 156.9S238.5 156.7 237.8 156.5S236 155.8 236.2 155.5Z"/>
+<path fill="none" stroke="#6a0a1c" stroke-width="0.8" d="M228.6 149.1C229.2 149.4 231 150.5 232.2 151S234.7 151.8 236 152.1S238.7 152.5 240 152.5S242.7 152.3 244 152.1S246.4 151.5 247.6 151S250.7 149.2 251.3 148.9"/>
+<ellipse cx="240.4" cy="149.6" rx="7" ry="1.7" fill="url(#elza-f16)"/>
+<ellipse cx="240.2" cy="159.4" rx="5.5" ry="1.5" fill="url(#elza-f17)"/>
+<ellipse cx="209.5" cy="107.4" rx="17" ry="6.6" fill="url(#elza-f18)"/>
+<ellipse cx="266.5" cy="107.2" rx="13.5" ry="6" fill="url(#elza-f19)"/>
+<path fill="none" stroke="#e3a9c3" stroke-width="1.5" opacity=".6" d="M195.6 127C195.9 127.8 196.5 130.2 197.4 131.6S199.7 134.6 201.2 135.6S204.4 137.3 206.4 137.8S210.8 138.4 213 138.4S217.6 138.2 219.4 137.6S222.6 135.9 223.6 134.6S225.2 130.8 225.5 130"/>
+<path fill="none" stroke="#e9b9c9" stroke-width="1.4" opacity=".6" d="M250.2 128C250.4 128.8 250.7 131.5 251.4 133S253.1 135.8 254.4 136.8S257.7 138.7 259.4 139S262.9 139.2 264.6 138.8S268.1 137.5 269.4 136.6S272.1 133.9 272.6 133.4"/>
+<path fill="url(#elza-hair)" d="M150.5 123C148.3 122 145.9 120.4 144.3 119S141.8 116.2 141 114.5S139.9 110.8 139.7 109S139.6 105.3 140 103.5S141.3 99.8 142.3 98.3S144.9 95.7 146 94.5S148.6 92.4 149 91S148.4 87.9 148.5 86S148.8 81.9 149.5 79.5S151.4 74.2 152.5 71.5S155.1 66.1 156 63.5S157.1 58.2 158 56S160.1 52.1 161.5 50.5S164.6 47.7 166.5 46.5S170.8 44.6 173 43.5S177.6 41.3 179.5 40S182.7 36.8 184.5 35.5S188.2 33 190.5 32S195.2 29.9 198 29.3S203.8 28.2 207 28.2S213.9 28.8 217 29S222.9 29.8 225.5 29.5S230 27.8 232.5 27S237.8 25.2 240.5 24.8S246.2 24.3 249 24.6S254.6 25.8 257 26.6S261.3 28.5 263.5 29.6S268.1 31.8 270 33S273.6 35.6 275 37S277.8 40 278.6 41.6S280.1 44.8 280 46.4S278 51 278 51S281.1 51.2 282.4 52S285.1 54.3 286 55.8S287.9 59.2 287.6 60.8S284.4 65.6 284.4 65.6S287.6 65.3 289 66S291.8 68.4 292.6 70S294.2 73.7 293.8 75.4S290.4 80.4 290.4 80.4S294.3 79.8 296 80.4S299.5 82.7 300.6 84.2S302.5 87.9 302.6 89.6S302.5 93 301.4 94.6S296.2 99.4 296.2 99.4S298 101 298.4 102.4S298.8 106.1 298.6 108S297.9 112.2 297.4 114S296.2 117.3 295.4 118.6S293.5 121 292.4 122S290 123.9 288.6 124.8S284.3 127.3 284.3 127.3S281.8 124.2 281 122S279.6 117 279.3 114S279.7 106.8 279.3 104S278.4 99.2 277 97.5S273.2 94.4 271 93.6S265.4 93.4 264 92.6S263.1 89.9 262.5 88.5S261.2 85.4 260.5 84S259.1 81.1 258 80S255.4 77.8 254 77.3S250.9 76.7 249.5 76.8S246.8 77.2 245.5 78S241.5 81.6 241.5 81.6S237.9 81.7 236 81.8S232 82.2 230 82.4S226 82.8 224 83S220 83.5 218 83.8S213.8 84.5 212 85S208.5 86.2 207 87S204.3 88.6 203 89.6S200.6 91.7 199.4 92.8S197.1 95.2 196 96.4S193.9 98.8 193 100S191.4 102.5 190.6 103.8S189.2 106.3 188.4 107.6S186.8 110.2 186 111.4S184.5 113.8 183.8 115S182.4 117.4 181.8 118.6S180.5 121.1 180.4 122.4S180.8 125.1 181 126.5S181.5 129.6 181.3 131S180 134.8 180 134.8S178.2 134.7 177.5 134S176.4 131.8 176 130.5S175.6 127.5 175.3 126S175 122.5 174 121.8S171.2 121.2 169.5 121.5S166 122.9 164 123.5S159.8 125.1 157.5 125S152.7 124 150.5 123Z"/>
+<path fill="url(#elza-bun)" d="M196 96.4C197 97.5 193.9 98.8 193 100S191.4 102.5 190.6 103.8S189.2 106.3 188.4 107.6S186.8 110.2 186 111.4S184.5 113.8 183.8 115S182.8 117.7 181.8 118.6S179.6 120.1 178 120.6S174 121.1 172 121.6S168.2 122.7 166 123.3S161 125 158.5 125S153.4 124.2 151 123.2S146 120.5 144.3 119S141.8 116.2 141 114.5S139.9 110.8 139.7 109S139.6 105.3 140 103.5S141.3 99.8 142.3 98.3S144.6 95.5 146 94.5S148.5 92.2 150.5 92S155.2 93.1 158 93.6S163.8 94.5 167 94.7S173.7 94.9 177 94.7S183.8 93.1 187 93.4S195 95.3 196 96.4Z"/>
+<path fill="url(#elza-l3)" d="M241.5 81.6C241.5 81.6 237.9 81.7 236 81.8S232 82.2 230 82.4S226 82.8 224 83S220 83.5 218 83.8S213.8 84.5 212 85S208.5 86.2 207 87S204.3 88.6 203 89.6S200.6 91.7 199.4 92.8S197.6 95.8 196 96.4S192 96.8 190 96.6S186.3 95.5 184 95.2S179 95.1 176 95S169 94.9 166 94.4S160.4 93 158 92.2S153.2 90.8 151.6 89.6S149 86.8 148.6 85S148.7 81 149.4 78.6S151.2 71.3 153 70.5S157.5 73.2 160 74S165.3 75 168 75.3S173.2 75.8 176 75.5S182 74.7 185 73.8S191 71.4 194 70.2S199.9 67.4 203 66.5S209.7 64.8 212.4 64.7S216.8 65 219 65.8S223.5 68.2 225.5 69.5S229.2 72.2 231 73.5S234.8 76.2 236.5 77.6S241.5 81.6 241.5 81.6Z"/>
+<path fill="url(#elza-l2)" d="M153 70.5C152.8 69.5 155.2 65.9 156 63.5S157.1 58.2 158 56S160.1 51.9 161.5 50.5S165.5 47.2 166.5 47.5S167 50.5 167.3 52S167.8 55.2 168.5 56.6S170.2 59.4 171.5 60.4S174.2 62.1 176 62.6S179.7 63.2 182 63.2S187.3 62.7 190 62.3S195.3 61.1 198 60.8S203.5 60.3 206 60.2S210.9 60.1 213 60.4S217 61.2 218.6 61.8S221 62.6 222.4 64S225.7 67.9 227 70S231 75.9 230.5 76.5S226.1 74.4 224 73.4S220.2 71.2 218 70.4S213.5 69.1 211 68.8S205.8 68.5 203 68.6S197 69.1 194 69.6S187.8 71.1 185 71.6S179.5 72.6 177 72.6S172.3 72.2 170 71.8S165.2 70.8 163 70.4S158.7 69.6 157 69.6S153.2 71.5 153 70.5Z"/>
+<path fill="url(#elza-l1)" d="M166.5 46.8C167.4 45.4 170.8 44.6 173 43.5S177.6 41.3 179.5 40S182.7 36.8 184.5 35.5S188.2 33 190.5 32S195.2 29.9 198 29.3S203.8 28.2 207 28.2S214.5 28.4 217 29S221.2 29.7 222 31.5S222 37.2 222 40S221.8 45.3 222 48S222.6 53.3 223 56S224.6 62.7 224.5 64S223.4 64.4 222.4 64S220.2 62.4 218.6 61.8S215.1 60.7 213 60.4S208.5 60.1 206 60.2S200.7 60.4 198 60.8S192.7 61.9 190 62.3S184.3 63.2 182 63.2S177.8 63.1 176 62.6S172.8 61.4 171.5 60.4S169.2 58 168.5 56.6S167.6 53.6 167.3 52S165.6 48.2 166.5 46.8Z"/>
+<path fill="url(#elza-r2)" d="M268 33C269 32.5 268.8 32.3 270 33S273.6 35.6 275 37S277.8 40 278.6 41.6S280.1 44.8 280 46.4S278 51 278 51S281.1 51.2 282.4 52S285.1 54.3 286 55.8S287.9 59.2 287.6 60.8S284.4 65.6 284.4 65.6S287.6 65.3 289 66S291.8 68.4 292.6 70S294.2 73.7 293.8 75.4S290.4 80.4 290.4 80.4S294.3 79.8 296 80.4S299.5 82.7 300.6 84.2S302.5 87.9 302.6 89.6S302.5 93 301.4 94.6S296.2 99.4 296.2 99.4S298 101 298.4 102.4S298.8 106.1 298.6 108S297.9 112.2 297.4 114S296.2 117.3 295.4 118.6S293.5 121 292.4 122S290 123.9 288.6 124.8S284.3 127.3 284.3 127.3S281.8 124.2 281 122S279.6 117 279.3 114S279.4 106.6 279.3 104S279.1 100.8 278.5 98.5S276.7 92.8 275.5 90S272.8 84.5 271.5 82S268.9 77.2 267.5 75S264.7 70.7 263 69S259.4 65.9 257.5 65S253.3 63.5 251.5 63.5S247 67.2 246.5 65S247.2 53.8 248.3 50S251.3 44.4 253 42.5S256.7 39.8 258.5 38.8S262.4 37.2 264 36.2S267 33.5 268 33Z"/>
+<path fill="url(#elza-r1)" d="M241.5 80C241.5 80 243 73 243.6 70S244.2 63.5 245.3 62S248.1 61.2 250 61S254.3 60.2 256.5 60.6S261 62.2 263 63.6S267 66.8 268.6 69S271.3 74.2 272.4 77S274.4 83.2 275.4 86S277.7 92 278.2 94S278.7 97.4 278.5 98S278.2 98.2 277 97.5S273.2 94.4 271 93.6S265.4 93.4 264 92.6S263.1 89.9 262.5 88.5S261.2 85.4 260.5 84S259.1 81.1 258 80S255.4 77.8 254 77.3S250.9 76.7 249.5 76.8S246.8 77.5 245.5 78S241.5 80 241.5 80Z"/>
+<path fill="url(#elza-quiff)" d="M241.5 80C241.5 80 237 77.6 235 76.2S230.9 73.4 229.3 71.7S226.6 68 225.4 66S223.3 62.2 222.4 60S220.6 55.3 220.2 53S219.6 48.6 220 46.4S221.5 42 222.6 40S225.1 36.2 226.6 34.4S230 30.4 231.6 29S234.5 26.7 236 26S238.3 25 240.5 24.8S246.2 24.3 249 24.6S254.6 25.8 257 26.6S261.7 28.5 263.5 29.6S267.9 31.9 268 33S265.6 35.2 264 36.2S260.3 37.8 258.5 38.8S254.7 40.6 253 42.5S249.6 47.1 248.3 50S246.1 56.7 245.3 60S244.2 66.7 243.6 70S241.5 80 241.5 80Z"/>
+<path fill="url(#elza-quiff2)" d="M241.5 80C241.5 80 237 77.6 235 76.2S230.9 73.4 229.3 71.7S226.6 68 225.4 66S223.3 62.2 222.4 60S220.6 55.3 220.2 53S219.6 48.6 220 46.4S221.5 42 222.6 40S225.1 36.2 226.6 34.4S230 30.4 231.6 29S234.5 26.7 236 26S238.3 25 240.5 24.8S246.2 24.3 249 24.6S254.6 25.8 257 26.6S261.7 28.5 263.5 29.6S267.9 31.9 268 33S265.6 35.2 264 36.2S260.3 37.8 258.5 38.8S254.7 40.6 253 42.5S249.6 47.1 248.3 50S246.1 56.7 245.3 60S244.2 66.7 243.6 70S241.5 80 241.5 80Z"/>
+<path fill="#fef8ec" opacity="0.19" d="M170.6 50.6C170.6 50.6 176.8 48.4 180.3 47.3S187.6 45 191.5 43.9S200 41.3 204.2 40.3S216.6 37.6 216.6 37.6S208.5 32.4 203.8 31.7S193.1 31.9 188.5 33.3S178.7 37.1 175.7 39.9S170.6 50.6 170.6 50.6Z"/>
+<path fill="#fef8ec" opacity="0.26" d="M170.6 50.6C170.6 50.6 176.1 47.4 179.4 45.9S186.9 43.2 191 42S199.8 39.5 204.1 38.8S216.6 37.6 216.6 37.6S208.5 33.6 203.9 33.2S193.6 33.9 189 35.2S179.6 38.7 176.6 41.3S170.6 50.6 170.6 50.6Z"/>
+<path fill="#fef8ec" opacity="0.34" d="M170.6 50.6C170.6 50.6 175.4 46.5 178.8 44.8S186.3 41.6 190.5 40.4S199.7 37.9 204.1 37.5S216.6 37.6 216.6 37.6S208.5 34.7 203.9 34.5S193.9 35.5 189.5 36.8S180.4 40.1 177.2 42.4S170.6 50.6 170.6 50.6Z"/>
+<path fill="#cda584" opacity="0.19" d="M168.4 53C168.4 53 168.5 57.8 169.9 59.6S174.1 63.1 176.9 63.8S183.3 64.4 186.6 64.3S193.4 63.4 196.6 62.9S203.1 61.9 205.9 61.5S211.4 60.6 213.9 60.3S221 59.6 221 59.6S217.7 55.5 215.3 54.1S209.4 51.8 206.1 51.3S198.8 50.9 195.4 51.1S188.4 52.1 185.4 52.5S179.9 53.4 177.9 53.8S174.9 54.5 173.3 54.4S168.4 53 168.4 53Z"/>
+<path fill="#cda584" opacity="0.26" d="M168.4 53C168.4 53 169.1 57.2 170.5 58.7S174.4 61.4 177.1 62S183.1 62.4 186.4 62.2S193.1 61.2 196.4 60.8S203 59.9 206 59.6S211.7 59.2 214.2 59.2S221 59.6 221 59.6S217.5 56.3 215 55.2S209.3 53.5 206 53.2S199 53 195.6 53.2S188.6 54.2 185.6 54.6S179.9 55.5 177.7 55.6S174.2 55.7 172.7 55.3S168.4 53 168.4 53Z"/>
+<path fill="#cda584" opacity="0.34" d="M168.4 53C168.4 53 169.5 56.6 171 57.9S174.7 60.1 177.2 60.5S183 60.7 186.2 60.4S192.9 59.4 196.2 59S203 58.3 206 58.1S211.9 58 214.4 58.2S221 59.6 221 59.6S217.3 57 214.8 56.2S209.2 54.9 206 54.7S199.2 54.7 195.8 55S188.8 56 185.8 56.4S179.8 57.1 177.6 57.1S173.7 56.8 172.2 56.1S168.4 53 168.4 53Z"/>
+<path fill="#fdf3de" opacity="0.3" d="M171.5 62.6C171.5 62.6 174.1 64.8 175.8 65.4S179.6 66.4 182 66.4S187.5 66.1 190.2 65.7S195.5 64.6 198.2 64.2S203.6 63.6 206 63.4S210.8 63.1 212.9 63.2S218.6 64 218.6 64S215.2 62.4 213.1 62S208.5 61.4 206 61.4S200.5 61.5 197.8 61.8S192.5 62.9 189.8 63.3S184.3 64.2 182 64.4S177.9 64.5 176.2 64.2S171.5 62.6 171.5 62.6Z"/>
+<path fill="#fdf3de" opacity="0.4" d="M171.5 62.6C171.5 62.6 174.2 64.6 175.9 65.1S179.6 65.9 182 65.9S187.4 65.5 190.1 65.1S195.4 64 198.1 63.6S203.5 63.1 206 62.9S210.9 62.8 213 62.9S218.6 64 218.6 64S215.1 62.6 213 62.3S208.5 61.8 206 61.9S200.6 62 197.9 62.4S192.6 63.5 189.9 63.9S184.3 64.8 182 64.9S177.8 64.8 176.1 64.5S171.5 62.6 171.5 62.6Z"/>
+<path fill="#fdf1de" opacity="0.18" d="M158.6 60C158.6 60 160.1 65.6 162.7 67.4S169.8 70.5 173.9 70.9S183 70.5 187.4 70S196.1 68.4 200.2 67.9S208 66.9 211.7 67S222.6 68.4 222.6 68.4S216.1 64.1 212.3 63S204.1 61.7 199.8 61.7S190.9 62.7 186.6 63.2S177.8 64.6 174.1 64.7S167.1 64.6 164.5 63.8S158.6 60 158.6 60Z"/>
+<path fill="#fdf1de" opacity="0.24" d="M158.6 60C158.6 60 160.5 65.1 163 66.7S169.9 69.4 173.9 69.8S182.9 69.3 187.2 68.8S196 67.2 200.1 66.8S208.1 66 211.8 66.3S222.6 68.4 222.6 68.4S216 64.7 212.2 63.7S204.1 62.7 199.9 62.8S191 63.9 186.8 64.4S177.8 65.8 174.1 65.8S166.8 65.4 164.2 64.5S158.6 60 158.6 60Z"/>
+<path fill="#fdf1de" opacity="0.32" d="M158.6 60C158.6 60 160.7 64.7 163.3 66.2S170 68.6 174 68.9S182.8 68.2 187.1 67.7S195.9 66.2 200.1 65.9S208.1 65.2 211.9 65.7S222.6 68.4 222.6 68.4S215.9 65.1 212.1 64.3S204.1 63.6 199.9 63.7S191.2 65 186.9 65.5S177.9 66.8 174 66.7S166.5 66.1 163.9 65S158.6 60 158.6 60Z"/>
+<path fill="#cda584" opacity="0.18" d="M157 67.2C157 67.2 160.7 68.5 162.8 69.3S167.3 71 169.7 71.6S174.4 72.9 177 73.1S182.6 72.8 185.6 72.4S191.6 70.9 194.5 70.5S200.5 69.6 203.2 69.4S208.3 69.1 210.7 69.2S215.1 69.6 217.3 70.1S221.2 71.5 223.4 72.2S230.5 74.1 230.5 74.1S226.5 71.2 224.6 69.8S220.9 66.9 218.7 65.9S214 64 211.3 63.6S205.8 62.9 202.8 63S196.5 63.4 193.5 63.9S187.2 65.5 184.4 66S179.3 67.1 177 67.3S172.6 67.3 170.3 67.2S165.4 66.7 163.2 66.7S157 67.2 157 67.2Z"/>
+<path fill="#cda584" opacity="0.24" d="M157 67.2C157 67.2 160.7 68.2 162.9 68.8S167.4 70.3 169.8 70.8S174.4 72 177 72S182.5 71.7 185.4 71.2S191.4 69.8 194.3 69.3S200.4 68.4 203.1 68.2S208.4 68 210.8 68.2S215.4 68.8 217.5 69.3S221.5 70.9 223.6 71.7S230.5 74.1 230.5 74.1S226.4 71.5 224.4 70.3S220.7 67.6 218.5 66.7S213.8 65 211.2 64.6S205.8 64.1 202.9 64.2S196.7 64.6 193.7 65.1S187.4 66.6 184.6 67.2S179.4 68.2 177 68.4S172.5 68.2 170.2 68S165.3 67.3 163.1 67.2S157 67.2 157 67.2Z"/>
+<path fill="#cda584" opacity="0.32" d="M157 67.2C157 67.2 160.8 67.9 162.9 68.4S167.5 69.7 169.9 70.1S174.5 71.2 177 71.2S182.3 70.8 185.2 70.3S191.2 68.8 194.2 68.3S200.3 67.4 203.1 67.3S208.4 67.1 210.9 67.4S215.6 68 217.7 68.7S221.7 70.5 223.8 71.4S230.5 74.1 230.5 74.1S226.2 71.7 224.2 70.6S220.4 68.1 218.3 67.3S213.7 65.8 211.1 65.4S205.8 65 202.9 65.1S196.8 65.6 193.8 66.1S187.6 67.6 184.8 68.1S179.4 69.1 177 69.2S172.4 68.9 170.1 68.7S165.3 67.8 163.1 67.6S157 67.2 157 67.2Z"/>
+<path fill="#fbecd5" opacity="0.27" d="M163 72.4C163 72.4 167.6 73.8 169.9 74.3S174.5 75.4 177 75.5S182.3 75.1 185.2 74.6S191.2 73.2 194.2 72.7S200.3 71.8 203 71.6S208.4 71.4 210.9 71.6S215.6 72.3 217.8 72.9S224 75.4 224 75.4S220.3 72.8 218.2 71.9S213.6 70.3 211.1 70S205.8 69.5 203 69.6S196.8 70 193.8 70.5S187.6 72 184.8 72.6S179.4 73.6 177 73.7S172.4 73.5 170.1 73.3S163 72.4 163 72.4Z"/>
+<path fill="#fbecd5" opacity="0.36" d="M163 72.4C163 72.4 167.6 73.6 170 74.1S174.5 75 177 75.1S182.2 74.6 185.1 74.1S191.1 72.7 194.1 72.2S200.2 71.3 203 71.2S208.5 71 210.9 71.2S215.7 72 217.9 72.7S224 75.4 224 75.4S220.2 73 218.1 72.1S213.6 70.7 211.1 70.4S205.8 69.9 203 70S196.9 70.5 193.9 71S187.7 72.5 184.9 73.1S179.5 74.1 177 74.1S172.4 73.8 170 73.5S163 72.4 163 72.4Z"/>
+<path fill="#fdeed9" opacity="0.18" d="M157 78.6C157 78.6 163.8 82.7 167.7 83.8S176.2 85.3 180.4 85.1S189 83.6 193 82.6S200.9 80.3 204.7 79.5S212.1 78.1 215.9 77.9S223.9 78.3 227.5 78.5S237.6 79.6 237.6 79.6S232.1 75.7 228.5 74.3S220.4 71.3 216.1 70.9S207.5 70.7 203.3 71.3S194.9 73.5 191 74.6S183.3 77.3 179.6 78.1S172 79.3 168.3 79.4S157 78.6 157 78.6Z"/>
+<path fill="#fdeed9" opacity="0.24" d="M157 78.6C157 78.6 163.9 82.1 167.8 83S176.1 84.2 180.3 83.9S188.6 82.1 192.7 81.2S200.6 78.8 204.5 78S212 76.7 215.9 76.7S224.1 77.3 227.7 77.8S237.6 79.6 237.6 79.6S231.9 76.3 228.3 75S220.2 72.5 216.1 72.1S207.7 72.1 203.5 72.8S195.3 74.9 191.3 76S183.6 78.7 179.7 79.3S172 80.3 168.2 80.2S157 78.6 157 78.6Z"/>
+<path fill="#fdeed9" opacity="0.32" d="M157 78.6C157 78.6 164 81.6 167.9 82.3S176.1 83.2 180.1 82.8S188.3 81 192.4 80S200.3 77.5 204.2 76.8S212 75.5 215.9 75.6S224.2 76.5 227.8 77.1S237.6 79.6 237.6 79.6S231.8 76.7 228.2 75.7S220.1 73.5 216.1 73.2S207.8 73.3 203.8 74S195.6 76.2 191.6 77.2S183.8 79.8 179.9 80.4S171.9 81.2 168.1 80.9S157 78.6 157 78.6Z"/>
+<use href="#elza-s58" stroke="#c3966d" stroke-width="5" opacity="0.17"/>
+<use href="#elza-s58" stroke="#c3966d" stroke-width="3.5" opacity="0.21"/>
+<use href="#elza-s58" stroke="#c3966d" stroke-width="2.1" opacity="0.24"/>
+<path fill="#cda584" opacity="0.14" d="M150 85.6C150 85.6 154.7 89.5 157.3 90.9S162.4 93.6 165.5 94.3S172.8 95.4 175.8 95.5S181.4 95.2 183.7 95.2S187.5 95.3 189.4 95.4S194.6 95.4 194.6 95.4S192.3 92.5 190.6 91.4S186.7 89.3 184.3 88.8S179.1 88.6 176.2 88.5S169.4 88.3 166.5 88.1S161.4 87.5 158.7 87.1S150 85.6 150 85.6Z"/>
+<path fill="#cda584" opacity="0.19" d="M150 85.6C150 85.6 155 89 157.6 90.2S162.6 92.5 165.7 93.2S172.9 94.1 175.9 94.2S181.5 94 183.8 94S187.8 94.4 189.6 94.7S194.6 95.4 194.6 95.4S192.1 93 190.4 92.1S186.6 90.4 184.2 90S179.1 89.9 176.1 89.8S169.3 89.5 166.3 89.2S161.2 88.4 158.4 87.8S150 85.6 150 85.6Z"/>
+<path fill="#cda584" opacity="0.25" d="M150 85.6C150 85.6 155.1 88.6 157.8 89.7S162.8 91.7 165.8 92.3S172.9 93.1 175.9 93.2S181.6 92.9 183.9 93.1S188 93.7 189.8 94.1S194.6 95.4 194.6 95.4S192 93.5 190.2 92.7S186.5 91.2 184.1 90.9S179 90.9 176.1 90.8S169.1 90.5 166.2 90.1S160.9 89.1 158.2 88.3S150 85.6 150 85.6Z"/>
+<use href="#elza-s59" stroke="#af8565" stroke-width="3.4" opacity="0.13"/>
+<use href="#elza-s59" stroke="#af8565" stroke-width="2.11" opacity="0.18"/>
+<use href="#elza-s59" stroke="#af8565" stroke-width="1.02" opacity="0.3"/>
+<use href="#elza-s60" stroke="#c19a75" stroke-width="5" opacity="0.1"/>
+<use href="#elza-s60" stroke="#c19a75" stroke-width="3.5" opacity="0.12"/>
+<use href="#elza-s60" stroke="#c19a75" stroke-width="2.1" opacity="0.14"/>
+<ellipse cx="163.6" cy="55.6" rx="4.6" ry="8" fill="url(#elza-f20)"/>
+<ellipse cx="167" cy="106" rx="13" ry="7" fill="url(#elza-f21)" transform="rotate(-32 167 106)"/>
+<use href="#elza-s61" stroke="#bd9473" stroke-width="7" opacity="0.11"/>
+<use href="#elza-s61" stroke="#bd9473" stroke-width="4.9" opacity="0.14"/>
+<use href="#elza-s61" stroke="#bd9473" stroke-width="2.94" opacity="0.16"/>
+<use href="#elza-s62" stroke="#c59f7e" stroke-width="6" opacity="0.1"/>
+<use href="#elza-s62" stroke="#c59f7e" stroke-width="4.2" opacity="0.12"/>
+<use href="#elza-s62" stroke="#c59f7e" stroke-width="2.52" opacity="0.14"/>
+<use href="#elza-s63" stroke="#bd926f" stroke-width="8" opacity="0.12"/>
+<use href="#elza-s63" stroke="#bd926f" stroke-width="5.6" opacity="0.15"/>
+<use href="#elza-s63" stroke="#bd926f" stroke-width="3.36" opacity="0.17"/>
+<use href="#elza-s64" stroke="#d6b28f" stroke-width="7" opacity="0.12"/>
+<use href="#elza-s64" stroke="#d6b28f" stroke-width="4.9" opacity="0.15"/>
+<use href="#elza-s64" stroke="#d6b28f" stroke-width="2.94" opacity="0.17"/>
+<use href="#elza-s65" stroke="#af8565" stroke-width="3.4" opacity="0.13"/>
+<use href="#elza-s65" stroke="#af8565" stroke-width="2.11" opacity="0.18"/>
+<use href="#elza-s65" stroke="#af8565" stroke-width="1.02" opacity="0.3"/>
+<path fill="#fefcf2" opacity="0.22" d="M241 74C241 74 242 64.2 242.7 59.9S244.2 52 245.3 48.6S247.8 42.6 249.4 39.5S255 30.2 255 30.2S246.6 31.9 243.4 34.5S237.3 41.2 235.9 45.4S234 55.3 234.9 60.1S241 74 241 74Z"/>
+<path fill="#fefcf2" opacity="0.29" d="M241 74C241 74 240.9 64.3 241.3 60S242.5 51.6 243.6 48S246.4 41.6 248.3 38.6S255 30.2 255 30.2S247.4 32.7 244.5 35.4S238.9 41.9 237.6 46S235.7 55.4 236.3 60S241 74 241 74Z"/>
+<path fill="#fefcf2" opacity="0.38" d="M241 74C241 74 239.9 64.4 240.1 60S241 51.2 242.2 47.5S245.3 40.8 247.4 37.9S255 30.2 255 30.2S248.1 33.4 245.4 36.1S240.3 42.5 239 46.5S237.1 55.4 237.5 60S241 74 241 74Z"/>
+<ellipse cx="250" cy="66" rx="5.6" ry="13" fill="url(#elza-f22)" transform="rotate(12 250 66)"/>
+<ellipse cx="256.4" cy="50.6" rx="5.6" ry="12.5" fill="url(#elza-f23)" transform="rotate(38 256.4 50.6)"/>
+<ellipse cx="248.8" cy="74.6" rx="6.6" ry="5.6" fill="url(#elza-f24)"/>
+<use href="#elza-s66" stroke="#d5a081" stroke-width="5" opacity="0.14"/>
+<use href="#elza-s66" stroke="#d5a081" stroke-width="3.5" opacity="0.17"/>
+<use href="#elza-s66" stroke="#d5a081" stroke-width="2.1" opacity="0.19"/>
+<path fill="#fdf5e3" opacity="0.2" d="M251 67C251 67 255.2 65.3 256.8 65.5S259.5 66.8 260.7 67.9S263.1 70.6 264.2 72.6S266.1 77.2 267.2 79.8S270.6 88.4 270.6 88.4S271.1 82 270.8 79S270.2 72.8 269 70.2S266.2 65.1 264.1 63.7S258.6 61.2 256.4 61.7S251 67 251 67Z"/>
+<path fill="#fdf5e3" opacity="0.27" d="M251 67C251 67 255 64.8 256.7 64.8S259.9 65.9 261.3 67.2S264 70.1 265 72.2S266.9 77 267.8 79.7S270.6 88.4 270.6 88.4S270.6 82.1 270.2 79.1S269.3 73.1 268.2 70.6S265.4 65.8 263.5 64.4S258.6 62 256.5 62.4S251 67 251 67Z"/>
+<path fill="#fdf5e3" opacity="0.36" d="M251 67C251 67 254.9 64.3 256.7 64.2S260.3 65.3 261.8 66.5S264.7 69.6 265.8 71.8S267.6 76.8 268.4 79.5S270.6 88.4 270.6 88.4S270.2 82.2 269.6 79.3S268.5 73.4 267.4 71S264.8 66.4 263 65.1S258.5 62.6 256.5 63S251 67 251 67Z"/>
+<use href="#elza-s67" stroke="#e4b38c" stroke-width="3.6" opacity="0.14"/>
+<use href="#elza-s67" stroke="#e4b38c" stroke-width="2.52" opacity="0.17"/>
+<use href="#elza-s67" stroke="#e4b38c" stroke-width="1.51" opacity="0.19"/>
+<ellipse cx="275.4" cy="44.6" rx="4.2" ry="6.4" fill="url(#elza-f25)" transform="rotate(-28 275.4 44.6)"/>
+<ellipse cx="281.6" cy="58.4" rx="4.2" ry="6.4" fill="url(#elza-f25)" transform="rotate(-28 281.6 58.4)"/>
+<ellipse cx="287.6" cy="73" rx="4.2" ry="6.4" fill="url(#elza-f25)" transform="rotate(-28 287.6 73)"/>
+<ellipse cx="294.2" cy="90" rx="4.2" ry="6.4" fill="url(#elza-f25)" transform="rotate(-28 294.2 90)"/>
+<path fill="#e4ac83" opacity="0.26" d="M278 51C278 51 276.6 45.7 275.1 43.8S271.2 40.9 269.1 39.8S262.9 37.1 262.9 37.1S266.9 39.1 268.7 40.4S272 43.4 273.5 45.2S278 51 278 51Z"/>
+<path fill="#e4ac83" opacity="0.34" d="M278 51C278 51 276.2 46 274.7 44.2S271 41.1 269 39.9S262.9 37.1 262.9 37.1S266.9 39 268.8 40.3S272.3 43.1 273.9 44.8S278 51 278 51Z"/>
+<path fill="#fefcf5" opacity="0.29" d="M278 51C278 51 274.1 47.5 272.2 46.1S268.3 43.6 266.2 42.6S259.8 40.2 259.8 40.2S263.7 42.3 265.4 43.8S268.1 47.9 270.2 49.1S278 51 278 51Z"/>
+<path fill="#fefcf5" opacity="0.38" d="M278 51C278 51 273.7 48.1 271.7 46.8S268 44 266 42.9S259.8 40.2 259.8 40.2S263.8 42.2 265.6 43.5S268.6 47.2 270.7 48.4S278 51 278 51Z"/>
+<path fill="#c5916a" opacity=".3" d="M278 51C278 51 275.3 46.8 273.7 45.1S270.2 41.8 268.2 40.6S262 38 262 38S265.9 40.1 267.8 41.4S271.4 44.1 273.1 45.7S278 51 278 51Z"/>
+<path fill="#e4ac83" opacity="0.26" d="M284.4 65.6C284.4 65.6 282.7 59.3 281.1 56.6S277 51.6 274.8 49.6S270 45.8 267.7 44.5S260.9 41.5 260.9 41.5S265.2 43.4 267.3 44.9S271.8 48.5 273.8 50.6S277.7 55.1 279.5 57.6S284.4 65.6 284.4 65.6Z"/>
+<path fill="#e4ac83" opacity="0.34" d="M284.4 65.6C284.4 65.6 282.4 59.5 280.7 56.8S276.7 51.9 274.6 49.8S269.9 46 267.6 44.6S260.9 41.5 260.9 41.5S265.2 43.3 267.4 44.8S272 48.3 274 50.4S278.2 54.8 279.9 57.4S284.4 65.6 284.4 65.6Z"/>
+<path fill="#fefcf5" opacity="0.29" d="M284.4 65.6C284.4 65.6 280.4 61.2 278.3 59S274.3 54.2 272.1 52.3S267 48.7 264.7 47.4S257.8 44.6 257.8 44.6S262 46.6 264.1 48.2S268.3 51.9 270.3 54.1S273.7 59.5 276.1 61.4S284.4 65.6 284.4 65.6Z"/>
+<path fill="#fefcf5" opacity="0.38" d="M284.4 65.6C284.4 65.6 279.9 61.7 277.8 59.6S273.9 54.7 271.7 52.7S266.9 48.9 264.5 47.6S257.8 44.6 257.8 44.6S262.1 46.5 264.3 48S268.7 51.5 270.7 53.7S274.3 58.9 276.6 60.8S284.4 65.6 284.4 65.6Z"/>
+<path fill="#c5916a" opacity=".3" d="M284.4 65.6C284.4 65.6 281.5 60.3 279.7 57.8S275.9 52.7 273.7 50.6S269.1 46.6 266.8 45.3S260 42.4 260 42.4S264.2 44.4 266.4 45.9S270.9 49.3 273.1 51.4S277.2 55.9 279.1 58.2S284.4 65.6 284.4 65.6Z"/>
+<path fill="#e4ac83" opacity="0.26" d="M290.4 80.4C290.4 80.4 289.2 73.3 287.7 70.1S283.8 63.6 281.4 60.9S276.3 55.5 273.7 53.5S265.9 48.9 265.9 48.9S270.9 51.8 273.3 53.9S278.2 58.9 280.4 61.7S284.4 67.8 286.1 70.9S290.4 80.4 290.4 80.4Z"/>
+<path fill="#e4ac83" opacity="0.34" d="M290.4 80.4C290.4 80.4 288.9 73.5 287.3 70.3S283.5 63.8 281.2 61.1S276.1 55.6 273.6 53.6S265.9 48.9 265.9 48.9S271 51.7 273.4 53.8S278.4 58.7 280.6 61.5S284.8 67.6 286.5 70.7S290.4 80.4 290.4 80.4Z"/>
+<path fill="#fefcf5" opacity="0.29" d="M290.4 80.4C290.4 80.4 287 75.4 285.1 72.6S281.2 66.3 278.8 63.6S273.4 58.3 270.7 56.4S262.8 52 262.8 52S267.7 55 270.1 57.2S274.8 62.3 276.8 65.2S280.2 72.1 282.5 74.6S290.4 80.4 290.4 80.4Z"/>
+<path fill="#fefcf5" opacity="0.38" d="M290.4 80.4C290.4 80.4 286.5 75.8 284.5 73.1S280.6 66.7 278.3 64S273.2 58.6 270.6 56.6S262.8 52 262.8 52S267.8 54.9 270.2 57S275.1 62 277.3 64.8S280.9 71.5 283.1 74.1S290.4 80.4 290.4 80.4Z"/>
+<path fill="#c5916a" opacity=".3" d="M290.4 80.4C290.4 80.4 288 74.3 286.3 71.2S282.6 64.7 280.4 61.9S275.4 56.3 272.8 54.3S265 49.8 265 49.8S269.9 52.8 272.4 54.9S277.4 59.7 279.6 62.5S283.9 68.6 285.7 71.6S290.4 80.4 290.4 80.4Z"/>
+<path fill="#e4ac83" opacity="0.26" d="M296.2 99.4C296.2 99.4 295.7 92.7 294.6 89.2S291.6 82.1 289.7 78.7S285.7 71.8 283.3 68.8S278.2 63 275.6 60.7S267.9 55.5 267.9 55.5S272.9 58.7 275.4 61.1S280.4 66.3 282.5 69.4S286.3 76.1 288.1 79.5S291.8 86.5 293.2 89.8S296.2 99.4 296.2 99.4Z"/>
+<path fill="#e4ac83" opacity="0.34" d="M296.2 99.4C296.2 99.4 295.4 92.8 294.3 89.4S291.2 82.3 289.3 78.9S285.4 71.9 283.1 68.9S278.1 63.1 275.6 60.8S267.9 55.5 267.9 55.5S273 58.7 275.4 61S280.5 66.2 282.7 69.3S286.7 75.9 288.5 79.3S292.2 86.3 293.5 89.6S296.2 99.4 296.2 99.4Z"/>
+<path fill="#fefcf5" opacity="0.29" d="M296.2 99.4C296.2 99.4 293.5 94.9 292 91.9S289.1 84.8 287.2 81.5S283 74.6 280.5 71.7S275.3 65.9 272.7 63.7S264.8 58.6 264.8 58.6S269.8 61.9 272.1 64.3S277 69.6 279.1 72.7S282.7 79.5 284.4 82.9S287.6 90.6 289.6 93.3S296.2 99.4 296.2 99.4Z"/>
+<path fill="#fefcf5" opacity="0.38" d="M296.2 99.4C296.2 99.4 293 95.2 291.4 92.2S288.4 85.2 286.5 81.8S282.5 74.9 280.2 71.9S275.1 66.1 272.5 63.9S264.8 58.6 264.8 58.6S269.8 61.8 272.3 64.1S277.3 69.4 279.4 72.5S283.3 79.2 285.1 82.6S288.3 90.2 290.2 93S296.2 99.4 296.2 99.4Z"/>
+<path fill="#c5916a" opacity=".3" d="M296.2 99.4C296.2 99.4 294.6 93.5 293.3 90.3S290.2 83.2 288.4 79.8S284.7 72.7 282.4 69.7S277.4 63.8 274.8 61.5S267 56.4 267 56.4S271.9 59.7 274.4 62.1S279.4 67.3 281.6 70.3S285.7 76.9 287.6 80.2S291.3 87.3 292.7 90.5S296.2 99.4 296.2 99.4Z"/>
+<path fill="#eab28f" opacity="0.16" d="M268.6 69C268.6 69 271.5 74.9 272.7 78.1S274.9 85 275.9 87.9S277.8 92.8 278.4 95.5S279.2 101.3 279.3 104.4S279 111.1 279.3 114.1S280.2 119.6 281 121.8S284.3 127.3 284.3 127.3S288 124.4 289 122.2S290.1 117 290.3 113.9S290.6 107.2 290.3 103.6S289.7 95.7 288.5 92.5S285 86.9 282.9 84.1S278.5 78.4 276.1 75.9S268.6 69 268.6 69Z"/>
+<path fill="#eab28f" opacity="0.20" d="M268.6 69C268.6 69 271.4 74.7 272.6 77.8S274.7 84.4 275.7 87.3S277.7 92.3 278.3 95.1S279.1 101.1 279.3 104.3S279 111.1 279.3 114.1S280.2 120 281 122.2S284.3 127.3 284.3 127.3S286.5 124.1 287.1 121.8S287.6 116.9 287.7 113.9S287.9 107.2 287.7 103.7S287.1 96.1 286 92.9S283 87.5 281.2 84.7S277.3 78.9 275.2 76.2S268.6 69 268.6 69Z"/>
+<path fill="#eab28f" opacity="0.24" d="M268.6 69C268.6 69 271.4 74.5 272.5 77.5S274.6 84 275.6 86.9S277.7 91.8 278.3 94.7S279.1 100.9 279.3 104.2S279 111.1 279.3 114.1S280.2 120.1 281 122.3S284.3 127.3 284.3 127.3S285.1 123.9 285.3 121.7S285.2 116.8 285.2 113.9S285.5 107.2 285.2 103.8S284.7 96.4 283.8 93.3S281.1 87.9 279.5 85.1S276.3 79.2 274.4 76.5S268.6 69 268.6 69Z"/>
+<path fill="#eab28f" opacity="0.28" d="M268.6 69C268.6 69 271.3 74.4 272.5 77.3S274.5 83.7 275.5 86.5S277.6 91.5 278.3 94.4S279.1 100.8 279.3 104.1S279 111.1 279.3 114.1S280.2 120.1 281 122.3S284.3 127.3 284.3 127.3S283.9 123.9 283.7 121.7S283.1 116.8 283 113.9S283.3 107.3 283 103.9S282.6 96.6 281.7 93.6S279.4 88.3 278 85.5S275.3 79.5 273.7 76.7S268.6 69 268.6 69Z"/>
+<path fill="#eab28f" opacity="0.30" d="M268.6 69C268.6 69 271.3 74.3 272.4 77.1S274.5 83.4 275.4 86.3S277.6 91.2 278.2 94.2S279.1 100.7 279.3 104.1S279 111.1 279.3 114.1S280.2 120 281 122.2S284.3 127.3 284.3 127.3S282.9 124 282.4 121.8S281.5 116.9 281.3 113.9S281.5 107.3 281.3 103.9S280.8 96.8 280.1 93.8S278 88.6 276.8 85.7S274.5 79.6 273.1 76.9S268.6 69 268.6 69Z"/>
+<use href="#elza-s68" stroke="#b28362" stroke-width="2.6" opacity="0.12"/>
+<use href="#elza-s68" stroke="#b28362" stroke-width="1.61" opacity="0.17"/>
+<use href="#elza-s68" stroke="#b28362" stroke-width="0.78" opacity="0.28"/>
+<path fill="#fef8ec" opacity="0.2" d="M291.6 99.6C291.6 99.6 292.3 103.6 292.4 105.5S292.1 109.5 291.9 111.3S291.5 114.7 291.1 116.5S289.6 122 289.6 122S293.6 120 294.9 118.3S297 114.2 297.3 111.9S297.4 106.5 296.4 104.5S291.6 99.6 291.6 99.6Z"/>
+<path fill="#fef8ec" opacity="0.27" d="M291.6 99.6C291.6 99.6 292.9 103.4 293.1 105.3S293.1 109.5 292.9 111.4S292.3 115 291.8 116.8S289.6 122 289.6 122S293.1 119.7 294.2 118S296.1 114 296.3 111.8S296.5 106.7 295.7 104.7S291.6 99.6 291.6 99.6Z"/>
+<path fill="#fef8ec" opacity="0.36" d="M291.6 99.6C291.6 99.6 293.4 103.2 293.7 105.2S293.9 109.5 293.7 111.5S293 115.3 292.4 117.1S289.6 122 289.6 122S292.7 119.4 293.6 117.7S295.3 113.9 295.5 111.7S295.7 106.8 295.1 104.8S291.6 99.6 291.6 99.6Z"/>
+<path fill="#fdf6e5" opacity=".4" d="M218 51C218 51 210.4 45.7 206.1 44.4S196.3 42.7 192 43.1S183.3 45.3 179.8 47S171.4 53.8 171.4 53.8S176.7 49.4 180.2 47.8S187.8 44.5 192 44.1S201.6 44 205.9 45.2S218 51 218 51Z"/>
+<path fill="#c79d7a" opacity=".3" d="M223 70.4C223 70.4 215.1 66.6 211.1 65.7S203 65 199 65.3S190.9 66.9 186.9 67.5S179 69.1 175 69.1S166.1 68.6 163.1 67.5S157 62.6 157 62.6S159.9 66.8 162.9 68.1S171 70 175 70.1S183.1 69.1 187.1 68.5S195.1 66.6 199 66.3S207 65.6 210.9 66.3S223 70.4 223 70.4Z"/>
+<path fill="#b8906f" opacity=".4" d="M236 79.4C236 79.4 228.1 77 224 76.5S216 75.5 211.9 75.9S203.5 77.5 199.8 78.9S192.6 82.8 189.8 84.7S183 90.6 183 90.6S187.3 87.1 190.2 85.3S196.5 81.3 200.2 79.9S208.1 77.3 212.1 76.9S220 76.7 224 77.1S236 79.4 236 79.4Z"/>
+<path fill="#fdf6e5" opacity=".5" d="M232 76C232 76 224.2 72.9 220 72.3S211.1 71.7 206.9 72.1S198.9 73.8 194.8 75.1S187 78.6 182.8 80.2S174.1 83.7 170 84.3S158 84 158 84S165.8 85.4 170 84.9S179 82.5 183.2 81S191.2 77.4 195.2 76.1S202.9 73.6 207.1 73.1S215.8 72.4 220 72.9S232 76 232 76Z"/>
+<path fill="#c79d7a" opacity=".3" d="M196 82C196 82 187.9 85.4 183.9 86.6S175.9 88.8 172 89.1S163.4 88.9 160.1 88.2S152 85 152 85S156.6 88.1 159.9 89S168 90.4 172 90.1S180.1 88.7 184.1 87.4S196 82 196 82Z"/>
+<path fill="#b8906f" opacity=".4" d="M191 99C191 99 185.8 103.8 182.8 106.1S176.4 110.7 172.8 112.6S164.8 116.2 160.9 117S149.6 117.6 149.6 117.6S157.1 118.5 161.1 117.8S169.5 115.3 173.2 113.4S180.3 109.1 183.2 106.7S191 99 191 99Z"/>
+<path fill="#fdf6e5" opacity=".5" d="M187 97C187 97 180.5 100.8 176.8 102.4S168.8 106.2 164.9 107.1S156.4 108.4 153 108.2S144.6 106 144.6 106S149.5 108.6 153 109S161.1 109.1 165.1 108.1S173.5 105 177.2 103.2S187 97 187 97Z"/>
+<path fill="#b8906f" opacity=".4" d="M236.6 71C236.6 71 232.3 63.4 230.8 59.8S228 53.1 227.5 49.9S227.1 43.7 227.8 40.7S231.8 32 231.8 32S227.9 37.5 227 40.5S226 46.8 226.5 50.1S228.4 56.7 230 60.2S236.6 71 236.6 71Z"/>
+<path fill="#deb18c" opacity=".4" d="M242.6 71C242.6 71 243 63.3 243.8 59.7S245.5 52.3 247 49.2S250.6 43.4 252.9 41.3S260.6 36.8 260.6 36.8S254.8 38.7 252.3 40.7S247.7 45.6 246.2 48.8S243.6 55.8 243 59.5S242.6 71 242.6 71Z"/>
+<path fill="#e0b490" opacity=".5" d="M247.4 68C247.4 68 251.1 67 253 67.3S257 68.5 258.7 70S262 73.9 263.2 76.2S265 81.6 265.7 84.1S267 91 267 91S266.8 86.5 266.3 83.9S265.2 78.2 264 75.8S261.1 70.8 259.3 69.2S255 66.9 253 66.7S247.4 68 247.4 68Z"/>
+<path fill="#e5bc97" opacity=".3" d="M283.6 80C283.6 80 285.7 85.9 286.6 89.1S288.3 95.6 288.9 99.1S289.9 106.7 290 110S289.4 119 289.4 119S290.7 113.3 290.8 110S290.5 102.4 289.9 98.9S288.4 92 287.4 88.9S283.6 80 283.6 80Z"/>
+<path fill="#fdf6e5" opacity=".6" d="M290 84.6C290 84.6 292.5 90 293.2 93.1S293.9 99.8 293.9 103S293.6 112.6 293.6 112.6S294.8 106.3 294.9 103S294.9 96 294 92.9S290 84.6 290 84.6Z"/>
+<path fill="#b8906f" opacity=".5" d="M167.3 52C167.3 52 167.7 55.2 168.3 56.7S170 59.6 171.3 60.7S174.1 62.5 175.9 63S179.6 63.7 182 63.7S187.4 63.2 190.1 62.8S195.4 61.6 198.1 61.3S203.5 60.7 206 60.6S210.9 60.5 213 60.7S217 61.4 218.5 62S222.4 64 222.4 64S220.2 62.3 218.7 61.6S215.2 60.4 213 60.1S208.5 59.7 206 59.8S200.6 60 197.9 60.3S192.6 61.4 189.9 61.8S184.3 62.7 182 62.7S177.8 62.6 176.1 62.2S173 61.1 171.7 60.1S169.4 57.9 168.7 56.5S167.3 52 167.3 52Z"/>
+<path fill="#b8906f" opacity=".4" d="M153 70.5C153 70.5 155.3 69.7 157 69.8S160.8 70.3 162.9 70.7S167.6 71.8 169.9 72.2S174.5 73.1 177 73.1S182.2 72.6 185.1 72.1S191.1 70.6 194.1 70.1S200.2 69.2 203 69.1S208.5 68.9 211 69.2S215.7 70 217.9 70.7S221.8 72.6 223.9 73.6S230.5 76.5 230.5 76.5S226.1 74.3 224.1 73.2S220.3 70.9 218.1 70.1S213.6 68.7 211 68.4S205.8 68 203 68.1S196.9 68.6 193.9 69.1S187.7 70.6 184.9 71.1S179.5 72.1 177 72.1S172.4 71.7 170.1 71.4S165.2 70.4 163.1 70.1S158.7 69.4 157 69.4S153 70.5 153 70.5Z"/>
+<path fill="#af8565" opacity=".5" d="M166 94.2C166 94.2 173 95.2 176 95.4S181.6 95.3 183.9 95.5S188.1 96.3 189.9 96.8S194.6 98.4 194.6 98.4S191.9 96.6 190.1 96S186.4 94.7 184.1 94.5S179 94.6 176 94.6S166 94.2 166 94.2Z"/>
+<path fill="#a47352" opacity=".6" d="M241.5 80C241.5 80 237.1 77.4 235.2 75.9S231.2 73 229.7 71.3S227.1 67.6 226 65.7S223.9 61.9 223.1 59.7S221.3 55.1 220.9 52.9S220.3 48.6 220.7 46.5S222 42.2 223.1 40.3S225.4 36.5 226.8 34.6S231.6 29 231.6 29S227.9 32.4 226.4 34.2S223.3 37.7 222.1 39.7S219.8 44 219.3 46.3S219.1 50.8 219.5 53.1S220.8 58.1 221.7 60.3S223.6 64.4 224.8 66.3S227.2 70.4 228.9 72.1S232.7 75.1 234.8 76.5S241.5 80 241.5 80Z"/>
+<path fill="#dba67e" opacity=".6" d="M242.4 80.4C242.4 80.4 243.4 73.4 243.9 70S245 63.4 245.8 60.1S247.5 53.1 248.8 50.2S251.7 44.7 253.4 42.8S256.5 40.2 258.6 39.1S266 36 266 36S260.6 37.5 258.4 38.5S254.4 40.3 252.6 42.2S249.1 46.8 247.8 49.8S245.6 56.5 244.8 59.9S243.7 66.5 243.3 70S242.4 80.4 242.4 80.4Z"/>
+<path fill="#cf9a76" opacity=".5" d="M250 61C250 61 254.3 60.4 256.4 60.9S260.8 62.5 262.8 63.9S266.7 67.1 268.2 69.3S270.8 74.4 271.9 77.2S274 83.3 275 86.1S277.2 91.8 277.9 94.1S279.6 100 279.6 100S279.1 96.3 278.5 93.9S276.7 88.7 275.8 85.9S274 79.7 272.9 76.8S270.6 71 269 68.7S265.3 64.6 263.2 63.3S258.8 60.7 256.6 60.3S250 61 250 61Z"/>
+<path fill="#af8364" opacity=".5" d="M196 96.4C196 96.4 193.7 98.6 192.8 99.8S191 102.3 190.2 103.6S188.8 106.1 188 107.3S186.3 109.9 185.6 111.1S184.1 113.6 183.4 114.8S182.1 117.2 181.6 118.5S180.4 122.4 180.4 122.4S181.4 119.9 182 118.7S183.4 116.4 184.2 115.2S185.6 112.9 186.4 111.7S188.1 109.1 188.8 107.9S190.2 105.3 191 104S192.4 101.4 193.2 100.2S196 96.4 196 96.4Z"/>
+<path fill="#b8906f" opacity=".5" d="M177.8 120C177.8 120 177.1 123.4 177.2 125S178.2 129.6 178.2 129.6S178.1 126.6 178 125S177.8 120 177.8 120Z"/>
+<path fill="#d98a94" opacity=".3" d="M195.4 101.9C195.4 101.9 196.7 100.3 197.6 99.6S199.7 98.3 201 97.7S203.7 96.6 205.2 96.2S208.4 95.4 210.2 95S214.2 94.3 216.2 94S220.4 93.4 222.2 93.2S225.5 92.7 226.8 92.6S229.1 92.3 229.8 92.4S230.9 92.9 231.2 93.4S231.6 95 231.4 95.6S231.1 96.7 230.2 97S227.9 97.5 226.2 97.6S222.2 97.7 220.2 97.8S216.2 98 214.2 98.2S210 98.5 208.2 98.8S204.7 99.5 203.2 99.9S200.5 101.1 199.2 101.4S195.4 101.9 195.4 101.9Z"/>
+<path fill="#d98a94" opacity=".3" d="M255 95.9C255 95.2 255.1 94.4 255.4 94S255.6 93.4 257 93.3S262.4 93 263.6 93.5S264.4 95.1 264.4 96S264.8 98.3 263.6 98.8S258.4 98.8 257 98.7S255.8 98.4 255.5 97.9S255 96.6 255 95.9Z"/>
+<path fill="url(#elza-browl)" d="M195.2 100.8C195.2 100.8 196.5 99.2 197.4 98.5S199.5 97.2 200.8 96.6S203.5 95.5 205 95.1S208.2 94.3 210 93.9S214 93.2 216 92.9S220.2 92.3 222 92.1S225.3 91.6 226.6 91.5S228.9 91.2 229.6 91.3S230.7 91.8 231 92.3S231.4 93.9 231.2 94.5S230.9 95.6 230 95.9S227.7 96.4 226 96.5S222 96.6 220 96.7S216 96.9 214 97.1S209.8 97.4 208 97.7S204.5 98.4 203 98.8S200.3 100 199 100.3S195.2 100.8 195.2 100.8Z"/>
+<path fill="#d39c6c" opacity=".5" d="M205 96.3C205.9 95.9 208.8 95.3 211 94.9S215.7 94.2 218 93.9S223.2 93.3 225 93.1S228.3 92.8 229 92.9S230 93.6 229.2 93.9S226 94.4 224 94.6S219.3 95 217 95.3S211.9 95.9 210 96.2S206.4 97.1 205.6 97.1S204.1 96.7 205 96.3Z"/>
+<path fill="url(#elza-browr)" d="M262.5 92.9C263.1 92.1 264.7 92.9 266 93.1S269 93.7 270.5 94.2S273.8 95.6 275 96.2S276.9 97.4 277.6 98S279.3 99.8 279.3 99.8S277.4 99.7 276.2 99.5S273.5 98.8 272 98.6S268.6 98.2 267 98.1S263.2 98.7 262.5 97.8S261.9 93.7 262.5 92.9Z"/>
+<path fill="#b8744f" d="M255 94.9C255 94.2 255.1 93.4 255.4 93S255.6 92.4 257 92.3S262.4 92 263.6 92.5S264.4 94.1 264.4 95S264.8 97.3 263.6 97.8S258.4 97.8 257 97.7S255.8 97.4 255.5 96.9S255 95.6 255 94.9Z"/>
+<path fill="#cb8a62" opacity=".6" d="M256.6 93.4C257.2 93.1 258.9 93.2 260 93.2S262.5 93.1 263 93.4S263.8 94.7 263.2 95S260.7 95.2 259.6 95.2S257.1 95.3 256.6 95S256 93.7 256.6 93.4Z"/>
+<g class="chibi-eyes">
+<path fill="#fbe9ee" stroke="#fde3ea" stroke-width="1.3" stroke-opacity=".8" d="M196.4 122C196.4 120.7 196.6 119.4 196.9 118.3S197.6 116.2 198.2 115.2S199.5 113.3 200.4 112.6S202.4 111.2 203.6 110.8S206.2 110.1 207.5 110S210.2 110 211.5 110.2S213.9 110.8 215 111.3S217.1 112.5 218 113.2S219.8 114.9 220.5 115.8S221.9 117.8 222.4 118.8S223.4 120.9 223.7 122S224.2 124.3 224.3 125.5S224.4 127.9 224.3 129S223.9 131.2 223.5 132.2S222.6 134.1 221.8 134.8S220.1 136 219 136.4S216.4 136.9 215 137S211.9 137.1 210.5 137S207.8 136.7 206.5 136.3S204 135.4 203 134.8S201.1 133.4 200.3 132.5S198.8 130.6 198.2 129.5S197.2 127.2 196.9 126S196.4 123.3 196.4 122Z"/>
+<path fill="url(#elza-whitel)" d="M196.4 122C196.4 120.7 196.6 119.4 196.9 118.3S197.6 116.2 198.2 115.2S199.5 113.3 200.4 112.6S202.4 111.2 203.6 110.8S206.2 110.1 207.5 110S210.2 110 211.5 110.2S213.9 110.8 215 111.3S217.1 112.5 218 113.2S219.8 114.9 220.5 115.8S221.9 117.8 222.4 118.8S223.4 120.9 223.7 122S224.2 124.3 224.3 125.5S224.4 127.9 224.3 129S223.9 131.2 223.5 132.2S222.6 134.1 221.8 134.8S220.1 136 219 136.4S216.4 136.9 215 137S211.9 137.1 210.5 137S207.8 136.7 206.5 136.3S204 135.4 203 134.8S201.1 133.4 200.3 132.5S198.8 130.6 198.2 129.5S197.2 127.2 196.9 126S196.4 123.3 196.4 122Z"/>
+<path fill="url(#elza-whiteshl)" d="M196.4 122C196.4 120.7 196.6 119.4 196.9 118.3S197.6 116.2 198.2 115.2S199.5 113.3 200.4 112.6S202.4 111.2 203.6 110.8S206.2 110.1 207.5 110S210.2 110 211.5 110.2S213.9 110.8 215 111.3S217.1 112.5 218 113.2S219.8 114.9 220.5 115.8S221.9 117.8 222.4 118.8S223.4 120.9 223.7 122S224.2 124.3 224.3 125.5S224.4 127.9 224.3 129S223.9 131.2 223.5 132.2S222.6 134.1 221.8 134.8S220.1 136 219 136.4S216.4 136.9 215 137S211.9 137.1 210.5 137S207.8 136.7 206.5 136.3S204 135.4 203 134.8S201.1 133.4 200.3 132.5S198.8 130.6 198.2 129.5S197.2 127.2 196.9 126S196.4 123.3 196.4 122Z"/>
+<ellipse cx="208.4" cy="123.4" rx="10.3" ry="11.6" fill="url(#elza-irisl)"/>
+<ellipse cx="208.4" cy="123.4" rx="10.3" ry="11.6" fill="url(#elza-irisshl)"/>
+<path fill="url(#elza-glowl)" d="M216.6 128.3 A9.3 10.4 0 0 1 200.6 128.9 A10.5 10 0 0 0 216.6 128.3 Z"/>
+<ellipse cx="208.2" cy="123.2" rx="6.6" ry="8" fill="#04050a"/>
+<ellipse cx="208.2" cy="123.2" rx="7.5" ry="8.9" fill="none" stroke="#081a2a" stroke-width="1.1" stroke-opacity=".6"/>
+<ellipse cx="214.8" cy="118.2" rx="1.9" ry="1.4" fill="#ffffff" transform="rotate(35 214.8 118.2)"/>
+<ellipse cx="203.9" cy="130.4" rx="1.1" ry=".8" fill="#eafcff" transform="rotate(-35 203.9 130.4)" opacity=".8"/>
+<path fill="#14070a" d="M225 123.8C225 123.8 224.8 121.9 224.7 121S224.4 119.3 224.2 118.5S223.7 116.8 223.3 116S222.5 114.4 222 113.6S220.9 112.1 220.2 111.4S218.8 110.1 217.9 109.6S216 108.5 215 108.1S212.9 107.3 211.8 107S209.5 106.5 208.4 106.5S206 106.5 205 106.7S203 107.3 202.2 107.6S200.6 108.4 200 108.7S199 109.3 198.6 109.2S197.9 108.5 197.4 108S195.5 106.4 195.5 106.4S195.2 107.8 195.2 108.4S195.3 109.8 195.4 110.2S195.5 110.9 195.5 110.9S194.2 110.9 193.4 110.8S190.9 110.1 190.9 110.1S191.6 111.2 191.9 111.7S192.4 112.8 192.7 113.3S193.3 114.4 193.6 115S194.3 116 194.5 116.8S194.6 118.5 194.7 119.5S194.8 121.5 194.9 122.5S195.1 124.4 195.4 125.5S196.5 129 196.5 129S196.3 126.7 196.2 125.5S196.2 123.1 196.3 122S196.4 119.9 196.6 119S197 117.3 197.4 116.5S198.3 115 198.9 114.3S200.2 113 201 112.5S202.8 111.5 203.8 111.2S205.9 110.6 207 110.4S209.2 110.2 210.3 110.3S212.5 110.6 213.5 110.9S215.6 111.7 216.5 112.3S218.2 113.5 219 114.3S220.4 116 221 116.9S222.2 118.9 222.6 119.8S223.3 121.6 223.7 122.3S225 123.8 225 123.8Z"/>
+<path fill="none" stroke="#b07f86" stroke-width="0.7" opacity=".8" d="M225 123.6C225.1 124.2 225.5 125.8 225.5 127S225.5 129.7 225.2 131S223.9 134 223.6 134.6"/>
+<path fill="#fbe9ee" stroke="#fde3ea" stroke-width="1.3" stroke-opacity=".8" d="M251 127C251 125.9 251.1 124.7 251.3 123.5S251.9 121.1 252.3 120S253.1 118 253.6 117S254.6 115.1 255.2 114.3S256.5 112.8 257.4 112.2S259.2 111.2 260.3 110.9S262.7 110.5 263.8 110.4S266.2 110.4 267.2 110.6S269.2 111.3 270 111.8S271.4 113 272 113.8S273 115.4 273.3 116.3S273.9 118.2 274 119.2S274.2 121.4 274.2 122.5S274.2 124.9 274.1 126S273.8 128 273.4 129S272.6 130.9 272 131.8S270.8 133.6 270 134.3S268.3 135.8 267.3 136.3S265.1 137.2 264 137.5S261.6 137.9 260.5 137.8S258.3 137.4 257.3 137S255.4 135.9 254.6 135.2S253.1 133.6 252.6 132.7S251.7 130.9 251.4 130S251 128.1 251 127Z"/>
+<path fill="url(#elza-whiter)" d="M251 127C251 125.9 251.1 124.7 251.3 123.5S251.9 121.1 252.3 120S253.1 118 253.6 117S254.6 115.1 255.2 114.3S256.5 112.8 257.4 112.2S259.2 111.2 260.3 110.9S262.7 110.5 263.8 110.4S266.2 110.4 267.2 110.6S269.2 111.3 270 111.8S271.4 113 272 113.8S273 115.4 273.3 116.3S273.9 118.2 274 119.2S274.2 121.4 274.2 122.5S274.2 124.9 274.1 126S273.8 128 273.4 129S272.6 130.9 272 131.8S270.8 133.6 270 134.3S268.3 135.8 267.3 136.3S265.1 137.2 264 137.5S261.6 137.9 260.5 137.8S258.3 137.4 257.3 137S255.4 135.9 254.6 135.2S253.1 133.6 252.6 132.7S251.7 130.9 251.4 130S251 128.1 251 127Z"/>
+<ellipse cx="260.5" cy="125.1" rx="7.8" ry="12" fill="url(#elza-irisr)"/>
+<ellipse cx="260.5" cy="125.1" rx="7.8" ry="12" fill="url(#elza-irisshr)"/>
+<path fill="url(#elza-glowr)" d="M267.1 128.8 A7 10.8 0 0 1 255.1 132 A7.9 10.3 0 0 0 267.1 128.8 Z"/>
+<ellipse cx="259" cy="124.8" rx="5.3" ry="7.8" fill="#04050a"/>
+<ellipse cx="259" cy="124.8" rx="6.2" ry="8.7" fill="none" stroke="#081a2a" stroke-width="1.1" stroke-opacity=".6"/>
+<ellipse cx="264.5" cy="119.2" rx="2.2" ry="1.4" fill="#ffffff" transform="rotate(48 264.5 119.2)"/>
+<ellipse cx="256.6" cy="132.6" rx=".9" ry=".8" fill="#eafcff" transform="rotate(-35 256.6 132.6)" opacity=".8"/>
+<path fill="#14070a" d="M254.2 119.4C254.2 119.4 254.6 117.8 254.9 117S255.6 115.5 256 114.8S256.9 113.4 257.4 112.8S258.4 111.6 259 111S260.2 109.9 260.9 109.4S262.4 108.4 263.2 108S264.9 107.2 265.8 107S267.7 106.6 268.6 106.5S270.4 106.4 271.2 106.6S272.8 107.2 273.3 107.4S273.8 107.8 274.2 107.6S275.5 106.2 275.5 106.2S275.9 107.4 276 108S275.8 109.2 275.9 109.6S276.4 110.4 276.4 110.4S277.3 110 277.8 109.8S279.6 109 279.6 109S279 110.2 278.8 110.8S278.4 111.8 278.2 112.3S277.8 113.5 277.5 114S276.8 115 276.5 115.6S276.1 116.6 276 117.5S275.9 119.9 275.9 121S275.9 123.1 275.8 124S275.6 125.7 275.4 126.5S275 128.1 274.7 128.8S274 130.3 273.6 131S272.8 132.3 272.2 133S270.3 134.9 270.3 134.9S271.2 133.3 271.6 132.6S272.5 131.2 272.8 130.5S273.4 129.2 273.6 128.4S273.9 126.9 274 126S274.2 124 274.2 123S274.2 120.9 274.1 120S273.9 118.3 273.7 117.5S273.2 115.9 272.9 115.2S272.1 113.8 271.7 113.2S270.8 112.2 270.2 111.8S269.1 111.1 268.4 110.9S266.8 110.5 266 110.4S264.2 110.4 263.5 110.5S262.1 110.9 261.5 111.2S260.3 111.9 259.8 112.4S258.8 113.4 258.3 114S257.4 115.4 257 116S256.3 117.3 256 117.8S255.3 118.9 255 119.2S254.2 119.4 254.2 119.4Z"/>
+</g>
+<g class="elza-eyes-closed" opacity="0">
+<ellipse cx="210" cy="122.6" rx="13" ry="11" fill="url(#elza-f26)"/>
+<ellipse cx="262.8" cy="123.6" rx="11" ry="11" fill="url(#elza-f27)"/>
+<path fill="#14070a" d="M195.4 123.6C195.4 123.6 196.6 127.2 197.9 128.7S201.1 131.8 203.1 132.8S207.7 134.4 210 134.4S215.1 133.7 217.1 132.8S221 130.2 222.3 128.7S224.8 123.8 224.8 123.8S222.4 126.2 220.9 127.3S217.9 129.7 216.1 130.4S212 131.5 210 131.6S205.9 131.1 204.1 130.4S200.8 128.4 199.3 127.3S195.4 123.6 195.4 123.6Z"/>
+<path fill="#14070a" d="M197.6 126.4C197.6 126.4 195.5 126.2 194.5 126.1S191.2 125.8 191.2 125.8S193.3 127.6 194.3 127.7S197.6 126.4 197.6 126.4Z"/>
+<path fill="#14070a" d="M199.4 129.2C199.4 129.2 197.2 129.8 196.3 130.2S193.8 131.5 193.8 131.5S196 132 196.9 131.6S199.4 129.2 199.4 129.2Z"/>
+<path fill="#14070a" d="M250.4 125.6C250.4 125.6 251.2 129.1 252.3 130.5S255.1 133.3 256.9 134.2S260.7 135.6 262.6 135.6S266.8 135 268.5 134.2S272.1 131.9 273.1 130.5S275 125.4 275 125.4S272.9 128.1 271.7 129.1S269 131.2 267.5 131.8S264.2 132.7 262.6 132.8S259.4 132.4 257.9 131.8S255 130.1 253.7 129.1S250.4 125.6 250.4 125.6Z"/>
+<path fill="#14070a" d="M273 128C273 128 275.3 129.3 276.3 129.1S279.2 127 279.2 127S277.1 127.3 276.1 127.5S273 128 273 128Z"/>
+<path fill="#14070a" d="M271.6 130.8C271.6 130.8 273.3 132.7 274.2 133S277 132.7 277 132.7S275.5 131.9 274.6 131.6S271.6 130.8 271.6 130.8Z"/>
+</g>
+</g>
+</g>
+
+<!-- ===================== 12. SNOW SPARKLES (preview only: delete this group in the game) ===================== -->
+<g class="elza-snow">
+<path fill="#a9d8f8" class="elza-flake" d="M46 295.4 L47 299 L50.6 300 L47 301 L46 304.6 L45 301 L41.4 300 L45 299 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M88 352.4 L88.8 355.2 L91.6 356 L88.8 356.8 L88 359.6 L87.2 356.8 L84.4 356 L87.2 355.2 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M300 335.8 L300.9 339.1 L304.2 340 L300.9 340.9 L300 344.2 L299.1 340.9 L295.8 340 L299.1 339.1 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M332 272.6 L332.7 275.3 L335.4 276 L332.7 276.7 L332 279.4 L331.3 276.7 L328.6 276 L331.3 275.3 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M30 246.6 L30.7 249.3 L33.4 250 L30.7 250.7 L30 253.4 L29.3 250.7 L26.6 250 L29.3 249.3 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M292 259 L292.7 261.3 L295 262 L292.7 262.7 L292 265 L291.3 262.7 L289 262 L291.3 261.3 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M120 368.8 L120.7 371.3 L123.2 372 L120.7 372.7 L120 375.2 L119.3 372.7 L116.8 372 L119.3 371.3 Z"/>
+<path fill="#a9d8f8" class="elza-flake" d="M262 368.2 L262.8 371.2 L265.8 372 L262.8 372.8 L262 375.8 L261.2 372.8 L258.2 372 L261.2 371.2 Z"/>
+</g>
+</g>
+</g>
+</svg>
+</body>
+</html>

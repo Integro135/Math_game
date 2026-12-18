@@ -37,10 +37,13 @@
     var r = Math.round(r1 + (r2 - r1) * t), g = Math.round(g1 + (g2 - g1) * t), b = Math.round(b1 + (b2 - b1) * t);
     return '#' + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
   }
+  // 4-point sparkle. The four curves' control points sit a hair apart instead of all on the exact centre:
+  // with one shared control point, tiny rotated sparkles (the wing twinkles) crashed Chrome's GPU process.
   function sparkPath(ctx, x, y, r) {
+    var d = r * 0.06;
     ctx.beginPath(); ctx.moveTo(x, y - r);
-    ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
-    ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.closePath();
+    ctx.quadraticCurveTo(x + d, y - d, x + r, y); ctx.quadraticCurveTo(x + d, y + d, x, y + r);
+    ctx.quadraticCurveTo(x - d, y + d, x - r, y); ctx.quadraticCurveTo(x - d, y - d, x, y - r); ctx.closePath();
   }
   function heartShape(ctx, x, y, r) {          // small filled heart, point down, centred on (x,y)
     ctx.beginPath();
@@ -414,7 +417,30 @@
       var flock = [];
       if (isSuper) for (var fi = 0; fi < 10; fi++)
         flock.push({ side: fi % 2 ? 1 : -1, sy: rnd(-2.9, -1.0), ang: fi / 10 * TAU + 0.3, dl: (fi % 5) * 0.022 + (fi > 4 ? 0.01 : 0),
-                     sz: rnd(0.25, 0.32), c: FC[fi % FC.length], ph: rnd(0, TAU), rate: rnd(0.03, 0.042), cp: rnd(-0.9, 0.9), rx: rnd(0.92, 1.08) });
+                     sz: rnd(0.25, 0.32), ci: fi % FC.length, ph: rnd(0, TAU), rate: rnd(0.03, 0.042), cp: rnd(-0.9, 0.9), rx: rnd(0.92, 1.08) });
+      // The little butterflies' wings are pre-rendered once per colour and drawn with drawImage. Filling these
+      // tiny, mirrored, squashed ellipse paths every frame crashed Chrome's GPU process now and then.
+      var WSX0 = -0.04, WSY0 = -0.74, WSW = 0.94, WSH = 1.3, wingSpr = [], wingSprR = 0;
+      function ensureWingSprites() {
+        var R = Math.max(16, Math.ceil(0.34 * Lx.s * DPR * 1.25)), c, k;
+        if (R === wingSprR) return;
+        wingSprR = R;
+        // [x, y, rx, ry, rot, layer]: layer 0 = dark outline, 1 = main colour, 2 = light inner colour
+        var E = [[0.42, -0.32, 0.46, 0.34, -0.55, 0], [0.3, 0.27, 0.3, 0.24, 0.5, 0],
+                 [0.42, -0.32, 0.4, 0.28, -0.55, 1], [0.3, 0.27, 0.25, 0.19, 0.5, 1],
+                 [0.3, -0.24, 0.2, 0.13, -0.55, 2], [0.22, 0.2, 0.12, 0.09, 0.5, 2],
+                 [0.66, -0.5, 0.06, 0.06, 0, 3], [0.42, 0.38, 0.045, 0.045, 0, 3]];
+        for (c = 0; c < FC.length; c++) {
+          var sp = wingSpr[c] || (wingSpr[c] = document.createElement('canvas'));
+          sp.width = Math.ceil(WSW * R); sp.height = Math.ceil(WSH * R);
+          var g = sp.getContext('2d');
+          g.setTransform(R, 0, 0, R, -WSX0 * R, -WSY0 * R);
+          for (k = 0; k < E.length; k++) {
+            g.fillStyle = [wingLine, FC[c][0], FC[c][1], '#FFFFFF'][E[k][5]];
+            g.beginPath(); g.ellipse(E[k][0], E[k][1], E[k][2], E[k][3], E[k][4], 0, TAU); g.fill();
+          }
+        }
+      }
 
       // ─── praise + points ───
       var txt = document.createElement('div');
@@ -750,14 +776,12 @@
         greenHead(0, -0.44, 0.27, 0, st.mode, st.open, 0, st.smile, st.wig, 1.45);
         ctx.restore();
       }
-      function miniButterfly(x, y, sz, C, flap, rot) {
+      function miniButterfly(x, y, sz, ci, flap, rot) {
+        var C = FC[ci], sp = wingSpr[ci], dw = sp.width / wingSprR, dh = sp.height / wingSprR;
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sz, sz);
         for (var side = -1; side <= 1; side += 2) {
           ctx.save(); ctx.scale(side * flap, 1);
-          ctx.fillStyle = wingLine; ctx.beginPath(); ell(0.42, -0.32, 0.46, 0.34, -0.55); ell(0.3, 0.27, 0.3, 0.24, 0.5); ctx.fill();
-          ctx.fillStyle = C[0]; ctx.beginPath(); ell(0.42, -0.32, 0.4, 0.28, -0.55); ell(0.3, 0.27, 0.25, 0.19, 0.5); ctx.fill();
-          ctx.fillStyle = C[1]; ctx.beginPath(); ell(0.3, -0.24, 0.2, 0.13, -0.55); ell(0.22, 0.2, 0.12, 0.09, 0.5); ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); circ(0.66, -0.5, 0.06); circ(0.42, 0.38, 0.045); ctx.fill();
+          ctx.drawImage(sp, WSX0, WSY0, dw, dh);
           ctx.restore();
         }
         ctx.fillStyle = wingLine; ctx.beginPath(); ell(0, 0.05, 0.07, 0.3, 0); ctx.fill();
@@ -1144,6 +1168,7 @@
 
         // 7. super: a flock of little butterflies joins
         if (isSuper) {
+          ensureWingSprites();
           for (i = 0; i < flock.length; i++) {
             var Fb = flock[i], aq = clamp01((t - ms(T.flock[0]) - Fb.dl * dur) / (0.13 * dur));
             if (aq <= 0) continue;
@@ -1160,7 +1185,7 @@
             ctx.globalCompositeOperation = 'lighter';
             glowDot(sprCool, mx2, my2, Fb.sz * 2.2, 0.22);
             ctx.globalCompositeOperation = 'source-over';
-            miniButterfly(mx2, my2, Fb.sz, Fb.c, mfl, (1 - ae) * -Fb.side * 0.4 + 0.12 * Math.sin(t * 0.003 + Fb.ph));
+            miniButterfly(mx2, my2, Fb.sz, Fb.ci, mfl, (1 - ae) * -Fb.side * 0.4 + 0.12 * Math.sin(t * 0.003 + Fb.ph));
           }
         }
         ctx.restore();
@@ -1187,6 +1212,8 @@
         if (txt.parentNode) txt.parentNode.removeChild(txt);
         if (ptsEl && ptsEl.parentNode) ptsEl.parentNode.removeChild(ptsEl);
         back.width = back.height = 0; front.width = front.height = 0;
+        for (var wsi = 0; wsi < wingSpr.length; wsi++) wingSpr[wsi].width = wingSpr[wsi].height = 0;
+        wingSpr.length = 0;
         sprWarm = sprPink = sprCool = null;
       };
     }

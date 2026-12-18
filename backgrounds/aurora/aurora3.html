@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aurora3 — the crystal kingdom (harness)</title>
+<!-- The ice world on its own, outside the game: open this file straight from disk.
+     ?bare hides the bar and the clock (screenshots, tests). The buttons call the
+     scene's hooks (window._aurora3): an hour, the pace of the day, an act of the
+     cast, an effect. -->
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#050a24;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  #stage{position:fixed;inset:0}
+  #bar{position:fixed;left:8px;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:4px;direction:ltr;max-width:76vw}
+  #bar button{font:600 12px/1 system-ui,sans-serif;padding:6px 9px;border-radius:9px;border:1px solid rgba(170,215,255,.45);background:rgba(13,28,60,.72);color:#eaf7ff;cursor:pointer}
+  #bar button:hover{background:rgba(40,70,130,.85)}
+  #bar i{flex-basis:100%;height:0}
+  #clock{position:fixed;right:8px;top:8px;z-index:5;direction:ltr;font:600 12px/1.5 ui-monospace,Consolas,monospace;color:#eaf7ff;background:rgba(13,28,60,.72);border:1px solid rgba(170,215,255,.45);border-radius:9px;padding:6px 9px;white-space:pre}
+  .bare #bar,.bare #clock{display:none}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">
+  <button data-tod="0.02">dusk</button><button data-tod="0.14">night</button><button data-tod="0.37">aurora</button><button data-tod="0.62">alpenglow</button><button data-tod="0.78">morning</button><button data-tod="0.92">sunset</button>
+  <button data-pace="1">day ×1</button><button data-pace="12">day ×12</button><button data-pace="0">hold</button>
+  <i></i>
+  <button data-act="skate">skate</button><button data-act="duet">hand in hand</button><button data-act="magic">ice magic</button><button data-act="ribbon">aurora ribbon</button><button data-act="snowball">snowballs</button>
+  <button data-act="snowman">snowman</button><button data-act="waltz">waltz</button><button data-act="pet">pet</button><button data-act="sleigh">sleigh</button><button data-act="wave">wave</button>
+  <i></i>
+  <button data-use="beam">beacon</button><button data-use="firework">firework</button><button data-use="chime">chime</button><button data-use="surge">surge</button><button data-use="shoot">shooting star</button><button data-use="hop">olaf hop</button>
+  <button data-act="orca">orca</button><button data-act="seal">seal</button><button data-act="bear">bear</button><button data-act="fox">fox</button><button data-act="owl">owl</button><button data-act="hare">hare</button>
+</div>
+<div id="clock"></div>
+<script src="aurora3.bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  if (/[?&]bare\b/.test(location.search)) document.documentElement.classList.add('bare');
+  var stage = document.getElementById('stage'), cleanup = null;
+  function T(){ return window._aurora3; }
+  function start(){ if (cleanup) cleanup(); stage.innerHTML = ''; cleanup = window.BACKGROUNDS.aurora3.init({ stage: stage }); }
+  window.restart = start;
+  window.stopScene = function(){ if (cleanup) cleanup(); cleanup = null; };
+  document.getElementById('bar').addEventListener('click', function(e){
+    var b = e.target.closest('button'), t = T(); if (!b || !t) return;
+    if (b.dataset.tod) t.setTod(+b.dataset.tod);
+    else if (b.dataset.pace) t.pace(+b.dataset.pace);
+    else if (b.dataset.act) t.act(b.dataset.act);
+    else if (b.dataset.use && t[b.dataset.use]) t[b.dataset.use]();
+  });
+  var clock = document.getElementById('clock');
+  setInterval(function(){
+    var t = T(); if (!t || !t.ready()) return;
+    var p = t.perf(), m = t.mem();
+    clock.textContent = t.phase() + '  tod ' + t.tod().toFixed(3) + '\n' + p.costEma.toFixed(2) + ' ms  gap ' + p.gapEma + (p.halfRate ? '  ½' : '') + '\nbake ' + p.bakeMs + ' ms  ' + m.mb + ' MB';
+  }, 400);
+  start();
+})();
+</script>
+</body>
+</html>

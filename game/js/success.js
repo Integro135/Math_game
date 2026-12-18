@@ -6,7 +6,7 @@
 let _fwOn=false,_fwKey=null,_fwTap=null,fwCount=0,_fwTO=null;
 
 /* ── SUCCESS registry — external celebration screens plug in here ──────────
-   Contract (see success_screens_spec.md): a screen file registers
+   Contract (see success_screens/success_screens_spec.md): a screen file registers
      window.SUCCESS.styles.push({name, supportsSuper, show(opts) → cleanup})
    and is then picked at random after each correct answer. The host (this file)
    owns the root element, timing, the Enter/Space skip and cleanup. */

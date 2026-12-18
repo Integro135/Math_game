@@ -1,7 +1,7 @@
 /* ── Exercise type: ADDITION (TA) — a + b = ? ───────────────────────────────
    One file per exercise type (exercises/<name>.ex.js); loaded dynamically by
    bg-loader.loadExercisesFor when a game mode that lists it starts.
-   Contract (architecture.md §3.6): EXERCISES.types.<name> =
+   Contract (docs/architecture.md §3.6): EXERCISES.types.<name> =
      { t, modes, make(mode) → [problem objects] }                            */
 window.EXERCISES=window.EXERCISES||{};window.EXERCISES.types=window.EXERCISES.types||{};
 window.EXERCISES.types.add=(()=>{

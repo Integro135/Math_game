@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>רומי, זואי ומירה — דף ניסוי</title>
+<!-- ════════════════════════════════════════════════════════════════════════
+     trio.html — the three K-pop walkers together (sandbox + test harness)
+
+     Loads chibi-walker.js (the engine + rumi) and lets the engine fetch
+     zoey.chibi.js and mira.chibi.js itself. Nothing here draws a character:
+     the art lives once, in the engine and in the two .chibi.js files.
+
+       · top row      the three STANDING (ChibiWalker.stand): click one for
+                      hearts + a random action
+       · the ground   crossings (ChibiWalker.walk / patrol), both directions,
+                      and the reef's fly mode
+       · the bar      who the buttons act on (all / one), every action
+
+     ?bare        no bar and no standing row (an empty stage for the tests)
+     ?nopreload   the page does not ask for zoey and mira up front (the tests
+                  use it to watch the engine fetch a character by itself)
+
+     Test hook: window._trio = { ready, cast, stands(), walkers(), walk(who,
+     opts), patrol(opts), stop(), layer }.   Tests: tests/test_chibi.py
+     ════════════════════════════════════════════════════════════════════════ -->
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, "Segoe UI", Arial, sans-serif; color: #2b2233; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#cfe9ff 0, #eef7ff 62%, #bfe3a8 62%, #a4d28a 100%); }
+  #stand { position: absolute; left: 0; right: 0; top: 122px; height: 37%; display: flex; justify-content: center; gap: 9%; direction: ltr; }
+  #stand .slot { height: 100%; display: flex; flex-direction: column; align-items: center; }
+  #stand .fig { flex: 1; min-height: 0; }
+  #stand .name { margin-top: 6px; padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .85); font-weight: 700; }
+  #walk { position: absolute; inset: 0; }
+  #bar { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px;
+         background: rgba(255, 255, 255, .92); border-bottom: 1px solid #dccfe9; }
+  #bar span { font-weight: 700; margin-inline: 8px 2px; }
+  button { font: inherit; padding: 5px 11px; border-radius: 999px; border: 1px solid #b9a6d1; background: #fff; cursor: pointer; }
+  button.on { background: #7b4fb0; border-color: #7b4fb0; color: #fff; }
+  body.bare #bar, body.bare #stand { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="stand"></div><div id="walk"></div></div>
+<div id="bar">
+  <span>מי:</span>
+  <button data-who="all" class="on">כולן</button><button data-who="rumi">רומי</button><button data-who="zoey">זואי</button><button data-who="mira">מירה</button>
+  <span>הליכה:</span>
+  <button data-walk="ltr">→ הולכת</button><button data-walk="rtl">← הולכת</button><button data-fly="ltr">→ שוחה</button><button data-fly="rtl">← שוחה</button>
+  <button id="patrol">סיבוב בלי הפסקה</button><button id="stop">נקה</button>
+  <span>פעולה:</span>
+  <button data-act="hearts">לבבות</button><button data-act="zap">ברק</button><button data-act="jump">קפיצה</button><button data-act="flyout">עפה למעלה</button><button data-act="random">הפתעה</button>
+</div>
+<script src="chibi-walker.js"></script>
+<script>
+(function () {
+  'use strict';
+  var W = window.ChibiWalker, CAST = ['rumi', 'zoey', 'mira'], HE = { rumi: 'רומי', zoey: 'זואי', mira: 'מירה' };
+  var q = location.search, layer = document.getElementById('walk'), row = document.getElementById('stand');
+  var who = 'all', stands = [], patrol = null;
+  if (/[?&]bare\b/.test(q)) document.body.className = 'bare';
+
+  function wanted() { return who === 'all' ? CAST : [who]; }
+  function buildStands() {
+    stands.forEach(function (s) { s.stop(); }); stands = []; row.innerHTML = '';
+    CAST.forEach(function (n) {
+      var slot = document.createElement('div'), fig = document.createElement('div'), name = document.createElement('div');
+      slot.className = 'slot'; fig.className = 'fig'; name.className = 'name';
+      var ok = W.characters().indexOf(n) >= 0;
+      name.textContent = HE[n] + (ok ? '' : ' (לא נטענה)');
+      slot.appendChild(fig); slot.appendChild(name); row.appendChild(slot);
+      if (ok) stands.push(W.stand(fig, { character: n }));
+    });
+  }
+  function walk(name, opts) { return W.walk(layer, Object.assign({ character: name, height: '34%', bottom: '4%', duration: 7000 }, opts || {})); }
+  function stop() { if (patrol) { patrol.stop(); patrol = null; } [].slice.call(layer.querySelectorAll('.chibi-walker')).forEach(function (e) { e.remove(); }); document.getElementById('patrol').className = ''; }
+
+  var hook = window._trio = {
+    ready: false, cast: CAST, layer: layer,
+    stands: function () { return stands.map(function (s) { return s.character; }); },
+    walkers: function () { return [].slice.call(layer.querySelectorAll('.chibi-walker')).map(function (e) { return e.getAttribute('data-chibi'); }); },
+    walk: walk, stop: stop,
+    patrol: function (opts) { stop(); patrol = W.patrol(layer, Object.assign({ character: CAST, height: '34%', bottom: '4%', duration: 6000, gapMin: 600, gapMax: 1500 }, opts || {})); return patrol; }
+  };
+  function go() { buildStands(); hook.ready = true; }
+  if (/[?&]nopreload\b/.test(q)) go(); else W.load(CAST, go);
+
+  document.getElementById('bar').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.who) { who = b.dataset.who; [].forEach.call(document.querySelectorAll('[data-who]'), function (x) { x.className = x === b ? 'on' : ''; }); }
+    else if (b.dataset.walk) wanted().forEach(function (n, i) { setTimeout(function () { walk(n, { direction: b.dataset.walk }); }, i * 900); });
+    else if (b.dataset.fly) wanted().forEach(function (n, i) { setTimeout(function () { walk(n, { direction: b.dataset.fly, mode: 'fly', bottom: (18 + i * 16) + '%', duration: 4200 }); }, i * 700); });
+    else if (b.dataset.act) W.trigger(b.dataset.act, who === 'all' ? undefined : who);
+    else if (b.id === 'patrol') { if (patrol) stop(); else { hook.patrol({ character: wanted() }); b.className = 'on'; } }
+    else if (b.id === 'stop') stop();
+  });
+})();
+</script>
+</body>
+</html>

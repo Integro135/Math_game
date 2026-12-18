@@ -3,7 +3,7 @@
    paper: thin, no blur, hairline borders, ghost buttons — it should OCCLUDE
    AS LITTLE OF THE PARK AS POSSIBLE. The park is LIGHT by day, so contrast
    comes from COCOA ink + soft white halos. At night the park goes dark; the
-   scene (backgrounds/petpark.bg.js) publishes --pp-night (0 day … 1 night) on
+   scene (backgrounds/petpark/petpark.bg.js) publishes --pp-night (0 day … 1 night) on
    <html>, and the panes below thicken with it so the cocoa ink stays readable.
    The ± controls are SKY BLUE and CORAL — never green (green = "correct").
 
