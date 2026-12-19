@@ -64,10 +64,11 @@ fills at runtime.
 - **`DIFFICULTY_GROUPS`** — the difficulty picker config: two tiers (`easy`,
   `medium`) each holding mode descriptors `{id,label}`. Note ids mix **numbers**
   (`0,5,10,20`) and **strings** (`'big','br','mx','sup'`).
-- **`SUCCESS_FILES`** — manifest of per-answer celebration screen files (65 of
-  them, in order of addition) injected at boot. The newest ten (2026-10) are
-  `success-whale-spout` … `success-sticker-book`; they replaced the ten oldest
-  (supernova … aurora-glow) — all join the random rotation.
+- **`SUCCESS_FILES`** — manifest of per-answer celebration screen files (110 of
+  them, in order of addition, newest last) injected at boot. The newest fifteen
+  (2026-12-18) are `success-piggy-bank` … `success-garden-veggies`; when new ones
+  come in, the oldest are retired from the front of the list — all join the
+  random rotation.
 - **`SUCCESS_SPECIAL`** — manifest of *special* milestone screens
   (`gift/success-gift-surprise`), not part of the rotation.
 

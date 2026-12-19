@@ -112,22 +112,8 @@ const DIFFICULTY_GROUPS=[
    themselves into window.SUCCESS.styles — the per-answer celebration ROTATION
    (see success_screens/success_screens_spec.md). */
 const SUCCESS_FILES=[
-  // 2026-12-18: the 15 oldest (bubble-pop … pinwheel-spin) were retired
-  'success-firefly-dance',
-  'success-ribbon-streamers',
-  'success-phoenix-rising',
-  'success-peacock-fan',
-  'success-kaleidoscope-bloom',
-  'success-birthday-cake',
-  'success-carousel-spin',
-  'success-sky-lanterns',
-  'success-treasure-chest',
-  'success-prism-rainbow',
-  'success-enchanted-tree',
-  'success-sandcastle',
-  'success-ice-cream-tower',
-  'success-jellyfish-glow',
-  'success-hot-air-balloon',
+  // 2026-12-18: the 15 oldest (bubble-pop … pinwheel-spin) were retired, and later
+  // the same day the next 15 (firefly-dance … hot-air-balloon)
   'success-kite-festival',
   'success-turtle-lagoon',
   'success-ferris-wheel',
@@ -227,6 +213,22 @@ const SUCCESS_FILES=[
   'success-mouse-moon',
   'success-kitten-piano',
   'success-deer-meadow',
+  // 2026-12-18 (second request): fifteen more, replacing the next 15 retired
+  'success-piggy-bank',
+  'success-puzzle-heart',
+  'success-submarine-dive',
+  'success-paper-airplane',
+  'success-capybara-spa',
+  'success-otter-hands',
+  'success-robot-friend',
+  'success-tooth-fairy',
+  'success-magic-wardrobe',
+  'success-candy-volcano',
+  'success-donut-glaze',
+  'success-bubblegum-kitten',
+  'success-trampoline-bunny',
+  'success-campfire-smores',
+  'success-garden-veggies',
 ];
 
 /* ── Special reward screens (success_screens/<sub>/<name>.js) ────────────────

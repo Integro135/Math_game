@@ -119,10 +119,7 @@ exactly and lets you switch skins.
 
 There are NO built-in screens any more — every celebration is an external file in
 `success_screens/`. Before adding one, skim that folder so you don't duplicate an
-existing idea (fireflies, ribbons,
-phoenix rising, peacock fan, kaleidoscope bloom, birthday cake, carousel spin,
-treasure chest, sky lanterns, prism rainbow, enchanted tree, sandcastle,
-ice-cream tower, glowing jellyfish, hot-air balloon, kite festival,
+existing idea (kite festival,
 turtle lagoon, ferris wheel, moon swing, star train, paper cranes, snow globe,
 crystal gem, love letter, daisy ring, ringed planet, baby dragon, pearl shell,
 domino cascade, owl wink, magic lamp, ladybug flight, heart lock,
@@ -141,19 +138,26 @@ chameleon, caterpillar → butterfly, jack-in-the-box, elephant rainbow,
 snowman build, axolotl smile, roller coaster, magic hat, jumping lambs,
 circus seal, star fishing, popcorn, koi pond, hamster wheel, magic carpet,
 sloth, tea party, anglerfish, wishing well, tiger cub, rainbow parrot,
-bubble bath, mouse & cheese moon, kitten piano, fawn in the meadow …). The ten oldest screens (supernova, comet shower,
+bubble bath, mouse & cheese moon, kitten piano, fawn in the meadow, piggy
+bank, heart jigsaw, yellow submarine, paper airplane, capybara hot spring,
+otters holding paws, robot friend, tooth fairy, magic wardrobe, candy
+volcano, glazed donuts, bubblegum kitten, trampoline bunny, campfire
+s'mores, garden veggies …). The ten oldest screens (supernova, comet shower,
 constellation heart, electric orb, lightning storm, blooming garden, unicorn
 rainbow, black-hole stars, star race, aurora glow) were retired in 2026-10, and
 the next 15 (bubble pop, magic wand, rocket launch, princess crown, butterfly
 swarm, snow sparkle, dolphin splash, fireworks show, confetti cannon, shooting
 stars, balloon float, trophy shine, paint splash, music notes, pinwheel spin)
-on 2026-12-18.
+on 2026-12-18, followed the same day by the next 15 (fireflies, ribbons,
+phoenix rising, peacock fan, kaleidoscope bloom, birthday cake, carousel spin,
+sky lanterns, treasure chest, prism rainbow, enchanted tree, sandcastle,
+ice-cream tower, glowing jellyfish, hot-air balloon).
 There are currently **110** rotation screens registered in `SUCCESS_FILES`
 (game/js/data.js), plus the **gift** reward screen in `SUCCESS_SPECIAL`.
 
-> **Bright-backdrop exception.** Three screens (`hot-air-balloon`,
-> `kite-festival`, `turtle-lagoon`) deliberately PAINT THEIR OWN full-screen
-> non-black background (day sky / sunny sky / turquoise lagoon) per an explicit
+> **Bright-backdrop exception.** Two screens (`kite-festival`,
+> `turtle-lagoon`) deliberately PAINT THEIR OWN full-screen
+> non-black background (sunny sky / turquoise lagoon) per an explicit
 > user request — they cover the host's dark backdrop instead of reading over it.
 > They fade that background in (~200ms) and out with the global fade so skips
 > stay clean, and their praise text carries strong DARK shadows for contrast on
