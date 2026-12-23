@@ -300,7 +300,8 @@ function makePool(m){
       ...(EX('can_share')?EX('can_share').make(m):[]),   // אפשר לחלק? — כן/לא, עם השארית
       ...(EX('mult_unknown')?EX('mult_unknown').make(m):[]), // כפל בנעלם — 3×□=9; ישר קפיצות-של-a גלוי מההתחלה
       ...(EX('num_range')?EX('num_range').make(m):[]),   // 🎯 אילו מספרים בין 65 ל-75? — מסמנים את כל המספרים שבטווח
-    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,m,{},[TMK,TTS,TRG]);   // 10 math slots: ×, __+__+__ and the range card every game, the other 18 types take turns in the remaining 7
+      ...(EX('sort_table')?EX('sort_table').make(m):[]), // 🗂️ טבלת מיון — גוררים 8 מספרים לטבלה של שני כללים × שני כללים (אלופה 2 בלבד: make('mulc') מחזיר [])
+    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,m,{},[TMK,TTS,TRG,TST]);   // 10 math slots: ×, __+__+__, the 🎯 range card and the 🗂️ sorting table every game, the other 18 types take turns in the remaining 6 (each within three games)
     // the אַלּוּפָה game OPENS on its flagship multiplication card (TMK): keep a
     // mult_champ problem at slot 0 (the rest — perimeter / column-sub / compare /
     // word-problems — stay mixed through the deck).
@@ -339,6 +340,7 @@ function makePool(m){
   if(m==='bal')return EX('balance')?EX('balance').make('bal'):[];     // balance-scale equality only (internal handle)
   if(m==='mulu')return EX('mult_unknown')?EX('mult_unknown').make('mulu'):[]; // mult-with-unknown only (internal handle)
   if(m==='rng')return EX('num_range')?EX('num_range').make('rng'):[];   // range cards only (internal handle)
+  if(m==='tbl')return EX('sort_table')?EX('sort_table').make('tbl'):[];   // sorting-table cards only (internal handle)
   // standard עד5/עד10/עד20: union of the basic types, TD every 4th slot,
   // then the coins type seeds 1-2 coin problems
   const pool=[
@@ -602,4 +604,4 @@ function makeBridge20Pool(){
   return set;
 }
 
-function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='mulc'?20:mode==='mulc2'?25:mode||5;}
+function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='tbl'?15:mode==='mulc'?20:mode==='mulc2'?25:mode||5;}

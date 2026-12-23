@@ -59,6 +59,7 @@ exercises/
 ├─ can_share.ex.js    INTERACTIVE אֶפְשָׁר לְחַלֵּק? 🤔 — yes/no: can 2-3 friends share n (5..14) with nothing left? Select → ✓; the verdict deals the row into equal groups with the leftover in a red ring. Balanced deck. אַלּוּפָה (mulc) + Queen's division turn.
 ├─ balance.ex.js      INTERACTIVE מֹאזְנַיִם ⚖️ — equality as BALANCE, two kinds on one animated scale: TBE `__ + 15 = 12 + __` (two rows, ANY balancing pair, the 2nd must DIFFER — "יֵשׁ הַרְבֵּה תְּשׁוּבוֹת") and TSB four numbers tapped onto two pans so `__+__ = __+__`. Try-first: pans show "?" until ✓; a wrong ✓ tilts the beam toward the heavier pan with both sums, then the scale weighs LIVE. Queen (mx) 1 card/game (kinds alternate, deck 16) + אַלּוּפָה (mulc). See §4k.
 ├─ num_range.ex.js    INTERACTIVE 🎯 אֵילוּ מִסְפָּרִים בֵּין 65 לְ-75? — tap every number strictly BETWEEN two bounds 10 apart, ✓ submits; a mistake marks the out-of-range picks red with the reason, hints at a missed one without pointing at it, and opens a number line with the range as a gold band. ONE card in every Queen (mx, on top → 18 cards) and every אַלּוּפָה (mulc, inside the 15) game, and since 2026-11-16 question 15 of גָּשֵׁר 10 / גָּשֵׁר 20 (br/b20: a range ACROSS the ten they bridge, 7–13 / 16–23). See §4m.
+├─ sort_table.ex.js   INTERACTIVE 🗂️ טַבְלַת מִיּוּן — drag eight numbers into a 2×2 table: two rules across the top (סִפְרַת הָעֲשָׂרוֹת הִיא 6 / סִפְרַת הַיְחִידוֹת הִיא 6) × two down the right side (מִסְפָּרִים קְטַנִּים / גְּדוֹלִים מִ-65), two numbers per place, ✓ submits. The help is the CROSSING: pointing at a place lights its column rule (blue) and its row rule (orange) and the place where they meet; after a mistake the wrong numbers stay red and a tap shows which of the two rules broke. ONE card in every אַלּוּפָה (mulc) and אַלּוּפָה 2 (mulc2) game. See §4n.
 └─ plates.ex.js       INTERACTIVE "צַלָּחוֹת" — g plates × s items each (2..4 × 2..4, product ≤10), find the TOTAL from the WORDS; the picture is hidden until a mistake reveals it. The multiplication-story inverse of half. Mixed into אַלּוּפָה (mulc).
 ```
 
@@ -94,12 +95,16 @@ documented for `mulc` below applies; only the numbers differ:
 | `balance` | `__+15=12+__`, givens 10..19; four numbers ≤ 18, pan sum ≤ 20 | givens 20..49 (at most 9 apart); four numbers ≤ 30, pan sum **22..38**, never a 0 |
 | `num_range` | 6 numbers, 10-wide ranges | **7** numbers, ranges 13–15 wide that do not start on a 5, one more number in range |
 | `word_match` | vowelled words | words shown **WITHOUT nikud** (`plain:true` → `plainWord()`: strips the points and uses the full spelling — אוזן, כיסא, ציפור) |
-| reading kinds, `logic` | — | **identical to אַלּוּפָה** — the logic puzzles (`dist` "who gets how many", `seat`) are deliberately NOT harder |
+| reading kinds, `logic`, `sort_table` | — | **identical to אַלּוּפָה** — the logic puzzles (`dist` "who gets how many", `seat`) are deliberately NOT harder |
 
 `data.js` adds `mulc2` to every `EXERCISE_INDEX` entry that lists `mulc`, so a
 module added to אַלּוּפָה loads for אַלּוּפָה 2 automatically — it only needs to answer
 `make('mulc2')`. Scoring: `modePts()` = 25; prize goal 600, ×2. Tests:
 `tests/test_champion2.py`.
+
+Four types are in EVERY game of both decks: ×, `__+__+__`, the range card and the
+🗂️ sorting table (`sort_table`, §4n) — the other 18 take turns in the remaining 6
+maths slots.
 
 Every file opens with the same idempotent guard and self-registration:
 
@@ -182,6 +187,7 @@ A registered type is an object of this exact shape:
 | `can_share` | `{t:TCN, n, k, a:1 yes / 2 no, item, itemName}` | can it be shared with nothing left? yes/no, the verdict shows the leftover. Interactive |
 | `ice_cream` | `{t:TIC, a, b, name}`  (`a` = the budget ₪, `b` = price per ice cream 2/5/10, `name` = the shopper) | a shop story: she HAS `₪a` and every ice cream costs `₪b` — how many CAN she buy? ＋ buys one (lands in the tray WITH its price coin, so the spending is skip-countable); answer `a/b` (division as "how many groups fit"). Interactive |
 | `num_range` | `{t:TRG, lo, hi, nums:[…shuffled], a}`  (`hi` = `lo`+10, `lo` a multiple of 5 — the bridges: 4–8 wide across 10 / 20; `a` = how many of `nums` lie strictly between) | tap every number BETWEEN `lo` and `hi` (a bound is never offered), ✓ submits. Queen and the bridges: 5 numbers; אַלּוּפָה: 6, with the near-miss and reversed-digit traps. Interactive (§4m) |
+| `sort_table`| `{t:TST, cols:[rule,rule], rows:[rule,rule], nums:[…8 shuffled], a}`  (rule = `{k:'tens'|'units'|'lt'|'gt', n}`; `a` = how many numbers) | drag every number into the place where its column rule and its row rule cross (two per place), ✓ submits. Interactive (§4n) |
 
 ptype constants (`game/js/data.js`):
 `TM='missing'`, `TS='sub'`, `TA='add'`, `TX='mixed'`, `TZ='triple'`,
@@ -190,7 +196,7 @@ ptype constants (`game/js/data.js`):
 `TMC='mult_chain'`, `TMK='mult_champ'`, `TPP='perimeter'`, `TCP='compare'`,
 `TTS='triple_sum'`, `THF='half'`, `TPL='plates'`, `TIC='ice_cream'`,
 `TBE='bal_eq'`, `TSB='bal_scale'`, `TDL='deal'`, `TPK='pack'`, `TFR='fair'`, `TCN='can_share'`
-(+ later: `TBC='bagel_cost'`, `TPG='polygon'`, `TWP='word_prob'`, `TVA`/`TVS`/`TRA`/`TRS`/`TH`, `TPW='part_whole'` — 🧩 the bridges' whole-and-parts card, `part_whole.ex.js`, built from the sets' facts by problems.js `_weavePartWhole`; `TRG='num_range'` — 🎯 the range card of Queen + אַלּוּפָה, §4m).
+(+ later: `TBC='bagel_cost'`, `TPG='polygon'`, `TWP='word_prob'`, `TVA`/`TVS`/`TRA`/`TRS`/`TH`, `TPW='part_whole'` — 🧩 the bridges' whole-and-parts card, `part_whole.ex.js`, built from the sets' facts by problems.js `_weavePartWhole`; `TRG='num_range'` — 🎯 the range card of Queen + אַלּוּפָה, §4m; `TST='sort_table'` — 🗂️ the sorting table of אַלּוּפָה + אַלּוּפָה 2, §4n).
 
 ---
 
@@ -218,6 +224,7 @@ ptype constants (`game/js/data.js`):
 | `true_false.ex.js`| `TTF`        | `'tf','sup','mulc'`     | Interactive **true/false** (נָכוֹן אוֹ לֹא): a 2-line vowelled mini-story + a statement (`{t:TTF,lines,stmt,a}` — a=1 נכון / a=2 לא נכון); select → ✓ submits. False statements flip exactly ONE story detail. 46-item bank, NO-REPEAT rotation; `make('sup'/'mulc')` → 1, `make('tf')` → the bank. `aidsReveal:'always'`. |
 | `word_match.ex.js`| `TWM`        | `'wm','sup','mulc'`     | Interactive **word↔picture matching** (הַתְאֵם מִלָּה לִתְמוּנָה): 3 emoji cards + 3 vowelled word pills (`{t:TWM,pairs,a:3}`); DRAG a word onto a picture (compare-style pointer-drag + ghost) or tap-word-then-tap-picture; correct locks green, wrong shakes + `api.wrong`; all 3 → `api.solved()`. 52-pair bank, 3 popped per card (no-repeat until the bank cycles); `make('sup'/'mulc')` → 1, `make('wm')` → 4 cards. `aidsReveal:'always'`. **Ghost lifecycle** (v9.68 fix): the `.wm-ghost` is `position:fixed; z-index:9999`, so one that outlives its drag floats over the success screen — every exit funnels through `endDrag()`, the drag is pinned to its `pointerId`, `pointercancel`/`blur` abort it, a 2nd pointer is rejected while a drag is live, and `killGhost()` sweeps by class so an orphan still dies. **Grab-anchored** (v9.75): a `pointerdown` records the press offset from the pill's centre (`ox/oy`) and the ghost is placed at `finger − offset`, so the grabbed point stays under the finger (no jump-to-centre on tablet). |
 | `num_range.ex.js`| `TRG`         | `'rng','mx','mulc','br','b20'` | Interactive **range** card (🎯 אֵילוּ מִסְפָּרִים בֵּין 65 לְ-75?). `make('mx')` → **1** (5 numbers, any 10-wide range from 10–20 to 80–90, one near miss), `make('mulc')` → **1** (6 numbers, only decade-crossing ranges 15–25 … 75–85, a near miss on each side + the reversed-digits trap), `make('br')` / `make('b20')` → **1** (5 numbers, a range 4–8 wide ACROSS 10 / 20 with one number inside on each side of it, numbers up to 20 / 30), `make('rng')` → 8 (tester handle, two of each level). Ranges rotate through a no-repeat queue per level. `aidsReveal:'always'` (no host aid — the card opens its own number line after a mistake). See §4m. |
+| `sort_table.ex.js`| `TST`        | `'tbl','mulc','mulc2'`  | Interactive **sorting table** (🗂️ גִּרְרִי אֶת הַמִּסְפָּרִים לַמְּקוֹמוֹת הַמַּתְאִימִים בַּטַּבְלָה). `make('mulc')` / `make('mulc2')` → **1** (two rules across × two rules down, eight numbers, two per place; the digit 3..7 rotates through a no-repeat queue), `make('tbl')` → 5 (tester handle, one card per digit). `aidsReveal:'always'` (no host aid — the card's own help is the crossing of the two rules). See §4n. |
 | `sent_order.ex.js`| `TSO`        | `'so','sup','mulc'`     | Interactive **sentence ordering** (סַדֵּר אֶת הַמִּשְׁפָּט): a 4-5 word vowelled sentence served SCRAMBLED (`{t:TSO,words,scr,a}`; the scramble is guaranteed ≠ the answer); tap bank words in order into the strip (tap a placed word to send it back), ✓ submits (string-compare); wrong KEEPS the words for fixing, an incomplete submit only nudges. 48-sentence bank, NO-REPEAT rotation; `make('sup'/'mulc')` → 1, `make('so')` → the bank. `aidsReveal:'always'`. |
 **Bank expansion + single-answer review (2026-09).** The five reading banks grew
 by 59 items (cloze 24→36, true/false 24→36, word-match 30→42 pairs,
@@ -998,7 +1005,7 @@ boot / setMode(m) / restart()
   [TPG]:'polygon', [TMC]:'mult_chain', [TMK]:'mult_champ', [TPP]:'perimeter',
   [TCP]:'compare', [TWP]:'word_prob', [TTS]:'triple_sum', [THF]:'half',
   [TPL]:'plates', [TWC]:'word_chain', [TSQ]:'story_quiz'}` (+ `[TIC]:'ice_cream'`,
-  `[TMU]:'mult_unknown'`).
+  `[TMU]:'mult_unknown'`, `[TRG]:'num_range'`, `[TST]:'sort_table'`).
   - `'mulc'` (אַלּוּפָה, the `hard`/קָשֶׁה tier) is a **MIXED pool**, capped at 20:
     `mult_champ.make('mulc')` (multiplication ≤16, product first) +
     `perimeter.make('mulc')` (§4f) + `column_sub.make('mulc')` (the staged
@@ -1146,9 +1153,9 @@ at least one number below the range and one above it.
 
 **Recipes.** Queen (mx) splices ONE card at index 14 (question 15) after every
 other woven card, so none of them moves — Queen decks are **18**. אַלּוּפָה lists
-the type in its `_fitTypes` pool AND in the `always` list (`[TMK,TTS,TRG]`), so
+the type in its `_fitTypes` pool AND in the `always` list (`[TMK,TTS,TRG,TST]`), so
 every game has one inside its 15 cards; the other 18 types rotate through the
-remaining 7 math slots (each still within three games). The bridges
+remaining 6 math slots (each still within three games). The bridges
 (`_withRangeCard`, problems.js) splice ONE card at index 14 after every woven
 card (balance, equations, unknowns, 🧩), so none of them moves: גָּשֵׁר 10 keeps
 its cap of 15 — sets 1–5 each gave their easiest fact up (a 14: 8+6, 14−7,
@@ -1161,3 +1168,88 @@ visibility, `renderEq` → `#colx-root`, `_colxMount`, the stale-mount guard, th
 host check button, `checkAns`), gets its own hint, and a report row
 `🎯 65–75: 50 51 66 71 79` with the correct column `66, 71`. CSS namespaced
 `rg-*` (`#rg-style`). Tests: `tests/test_num_range.py` (19).
+
+---
+
+## 4n. `sort_table.ex.js` — 🗂️ the SORTING TABLE: two rules across × two rules down (TST)
+
+Asked for on 2026-12-23 with a photo of the workbook page: "add this kind of
+question to אַלּוּפָה 2, and think of a way to help with understanding what goes
+into which place of the table — the hard part is to combine the definitions on
+the right with the ones that come from above".
+
+**The card.** "גִּרְרִי אֶת הַמִּסְפָּרִים לַמְּקוֹמוֹת הַמַּתְאִימִים בַּטַּבְלָה": a 2×2 table
+with two rules across the top (סִפְרַת הָעֲשָׂרוֹת הִיא 6 / סִפְרַת הַיְחִידוֹת הִיא 6) and
+two down the RIGHT side (מִסְפָּרִים קְטַנִּים מִ-65 / גְּדוֹלִים מִ-65) — a Hebrew table,
+so the first column sits next to the row rules. Every place has two slots; eight
+numbers wait in a tray. A number belongs to the place whose column rule AND row
+rule it obeys. She places all eight, then ✓ (the place-all-then-check rhythm of
+the workbook).
+
+**Moving a number.** Drag it (pointer-drag + a ghost, the `word_match` pattern:
+window-level move / up, one owned ghost, the drag pinned to its `pointerId`), or
+tap it and then tap a place. A placed number can go on to another place or back
+to the tray (drag it there, or tap it and tap the tray). A full place refuses a
+third number — a hint, no penalty. A drop outside the table leaves the number
+where it was.
+
+**The help is the CROSSING of the two rules** — three steps, growing with the
+mistakes:
+
+1. **Always** (it explains the table and gives no answer). Pointing at a place —
+   a number dragged over it, a tap on it, the mouse over it — lights its column
+   rule (blue) and its row rule (orange), each with an arrow pointing into the
+   table; a blue band runs down the column, an orange band along the row, and
+   the place where they meet is painted half blue / half orange. The caption
+   under the table reads `כָּאן צָרִיךְ גַּם [blue rule] וְגַם [orange rule]`. A tap on a
+   rule lights its whole column / row (`כָּל הַטּוּר הַזֶּה: …`). 💡 in the corner
+   walks the four places one by one (`DEMO_STEP` 1.5 s each); it plays by itself
+   the first time the card is ever seen (localStorage `stDemoSeen`) and any
+   touch of the card stops it.
+2. **After the 1st mistake** — which rule broke. The numbers in a wrong place
+   turn red and STAY there. The first one (reading order) is explained at once
+   and a tap on any red number explains that one: ✓ / ✗ on each of the two rules
+   of its place (badges on the headers, marks on the caption chips) and the
+   reason — `בְּ-56 סִפְרַת הָעֲשָׂרוֹת הִיא 5`, `76 גָּדוֹל מִ-65`. A number picked up
+   from the tray shows its two digits by name.
+3. **After the 2nd mistake** — number → place. Picking any number lights ITS
+   column rule and ITS row rule, and the place where they meet glows; a number
+   held over a place gets ✓ / ✗ on both rules. By then the card is worth 0.
+
+**Checking.** ✓ with a number still in the tray only nudges (the tray shakes,
+the hint counts what is left). ✓ while a red number has not been moved only
+nudges too — the same wrong table never costs a second mistake. Otherwise: the
+right numbers lock green (`st-ok`, no longer movable); if any are wrong that is
+ONE mistake however many (`api.wrong('56, 63')` — the misplaced numbers,
+ascending). Scoring is the host's `_tfPts` (100 / 67 / 0).
+
+**Rules** are data: `{k:'tens'|'units'|'lt'|'gt', n}`; the `RULES` table gives each
+kind its test, its header text, its caption chip and its "why". `cellOf(p,v)` =
+row × 2 + column of the place a number belongs to (test hook `_cellOf`, also used
+by the report row).
+
+**Generator** (`makeCard`): one digit D (3..7, a no-repeat queue — five cards in a
+row use five different digits) for the two digit rules, and a bound N inside D's
+own ten (D2..D7, never DD) for the two size rules. Two numbers per place: the
+D-ten on either side of N, and the "units digit D" numbers of the smaller / bigger
+tens. A number with BOTH digits D is never offered (it would fit two columns),
+nor is the bound. Where it can, a place holds the REVERSED digits of a number
+from the place beside it (67 ↔ 76) — the trap of the workbook page; at least
+85 % of cards have one. Half the cards are TRANSPOSED (the size rules on top, the
+digit rules at the side) and each pair of rules comes in either order, so the
+headers have to be read every time.
+
+**Recipe.** אַלּוּפָה and אַלּוּפָה 2 (first אַלּוּפָה 2 only; אַלּוּפָה joined the same day at
+the user's request): `sort_table.make('mulc'|'mulc2')` → 1 card, the same in both,
+listed in the אַלּוּפָה pool of `problems.js` and in its `always` list
+(`[TMK,TTS,TRG,TST]`) — one table card in every game, inside the 15. The other 18
+types rotate through the remaining 6 maths slots, each still within three games.
+`'tbl'` is the tester handle (5 cards, `modePts` 15). `data.js` lists the file for
+`['tbl','mulc']`; `mulc2` is derived.
+
+**Host wiring** (`core.js`): `TST` joins every list of self-mounting types next
+to `TRG`, gets its own hint, and a report row `🗂️ טַבְלָה: 26 56 63 64 67 69 76 96`
+with the correct column listing the four places row by row
+(`63 64 · 26 56 · 67 69 · 76 96`). CSS namespaced `st-*` (`#st-style`); the two
+axis colours are the custom properties `--st-c` / `--st-r` on `.st-root`. Tests:
+`tests/test_sort_table.py` (30).

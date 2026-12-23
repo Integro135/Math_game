@@ -438,9 +438,12 @@ Current recipes:
   `pack` (how many boxes), `fair` (make uneven plates equal), `can_share` (yes/no, with
   the leftover), and since 2026-11-15 the 🎯 range card (`num_range.make('mulc')`), kept
   in EVERY game together with `mult_champ` and `triple_sum` (`_fitTypes` `always`).
+  The fourth every-game type, since 2026-12-23, in אַלּוּפָה and אַלּוּפָה 2 alike: the 🗂️
+  sorting table (`sort_table.make('mulc'|'mulc2')` — eight numbers into a table of two
+  rules across × two rules down, the same card in both).
   Its two 🧠 logic cards sit at the 6th + 14th question (`_weaveLogic`); since
   2026-11-22 the 14th is a logic PUZZLE (`dist`/`seat`, `logic.ex.js makeWeave('mulc')`).
-  אַלּוּפָה now rotates the other 18 types through 7 math slots — every type within
+  אַלּוּפָה now rotates the other 18 types through 6 math slots — every type within
   three games (`_fitTypes`)
   and `plates.make('mulc')` (g plates × s items → total, the multiplication story),
   plus the two basic-multiplication exercises borrowed from Superman —
@@ -496,7 +499,7 @@ window.EXERCISES.types.column_add = {
 [TPG]:'polygon', [TMC]:'mult_chain', [TMK]:'mult_champ', [TPP]:'perimeter',
 [TCP]:'compare', [TWP]:'word_prob', [TTS]:'triple_sum', [THF]:'half', [TPL]:'plates', [TIC]:'ice_cream',
 [TBE]:'balance', [TSB]:'balance', [TDL]:'deal', [TPK]:'pack', [TFR]:'fair', [TCN]:'can_share',
-[TRG]:'num_range' }`. `renderEq` emits a
+[TRG]:'num_range', [TST]:'sort_table' }`. `renderEq` emits a
 single `<div id="colx-root">` for any of them and calls `_colxMount` (core.js).
 `_colxMount` injects `exercises/<name>.ex.js` on demand (bg-loader
 .loadExercise) and mounts it into that root. Its async load callback re-checks
