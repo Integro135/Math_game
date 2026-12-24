@@ -517,19 +517,20 @@ class TestWhereItAppears:
         assert decks == [[15, 1, True]] * 6, f"15 cards, ONE table card, the × card first: {decks}"
 
     @pytest.mark.parametrize("mode", ["mulc", "mulc2"])
-    def test_the_other_champion_types_still_come_round_within_three_games(self, page, mode):
-        """The table card takes one of the 10 maths slots in every game, so the
-        18 rotating types share 6 — each must still appear within three games."""
+    def test_the_other_champion_types_still_come_round_within_four_games(self, page, mode):
+        """Five of the 10 maths slots are taken in every game (×, __+__+__, range,
+        table, one times-table card), so the 18 rotating types share 5 — each
+        must still appear within four games."""
         enter_mode(page, mode)
         page.wait_for_function("typeof EXERCISES.types.sort_table==='object' && problems.length>0", timeout=TIMEOUT)
         r = page.evaluate(
             """() => { const R=READING_KINDS.map(k=>EXERCISES.types[k].t).concat([EXERCISES.types.logic.t]);
                 const games=[]; for(let i=0;i<9;i++) games.push([...new Set(makePool(mode).map(p=>p.t).filter(t=>!R.includes(t)))]);
                 const all=new Set(games.flat()), miss=[];
-                for(let i=0;i+3<=9;i++){ const s=new Set(games.slice(i,i+3).flat()); [...all].forEach(t=>{if(!s.has(t))miss.push(i+':'+t);}); }
+                for(let i=0;i+4<=9;i++){ const s=new Set(games.slice(i,i+4).flat()); [...all].forEach(t=>{if(!s.has(t))miss.push(i+':'+t);}); }
                 return { n:all.size, miss, table:all.has(TST) }; }""")
-        assert r["table"] and r["n"] == 22, f"21 אלופה types + the table card, got {r['n']}"
-        assert r["miss"] == [], f"types missing from a window of three games: {r['miss']}"
+        assert r["table"] and r["n"] == 24, f"21 אלופה types + the sorting table + the two times-table cards, got {r['n']}"
+        assert r["miss"] == [], f"types missing from a window of four games: {r['miss']}"
 
     def test_the_report_row_lists_the_numbers_and_the_four_places(self, page):
         _force(page)

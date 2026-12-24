@@ -10,7 +10,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect){
 }
 
 /* ── Data ── */
-const TM='missing',TMA='missing_add',TS='sub',TA='add',TX='mixed',TZ='triple',TW='twin_sub',TDA='dbl_add',TDS='dbl_sub',TC='coins',TT='tens',TCA='col_add',TCS='col_sub',TBG='big_step',TCM='coin_mul',TBC='bagel_cost',TVA='var_add',TVS='var_sub',TRA='tri_add',TRS='tri_sub',TH='hundreds',TPG='polygon',TMC='mult_chain',TMK='mult_champ',TPP='perimeter',TCP='compare',TWP='word_prob',TTS='triple_sum',THF='half',TPL='plates',TIC='ice_cream',TMU='mult_unknown',TWC='word_chain',TSQ='story_quiz',TCZ='cloze',TTF='true_false',TWM='word_match',TSO='sent_order',TRH='rhyme',TLG='logic',TBE='bal_eq',TSB='bal_scale',TDL='deal',TPK='pack',TFR='fair',TCN='can_share',TPW='part_whole',TRG='num_range',TST='sort_table';
+const TM='missing',TMA='missing_add',TS='sub',TA='add',TX='mixed',TZ='triple',TW='twin_sub',TDA='dbl_add',TDS='dbl_sub',TC='coins',TT='tens',TCA='col_add',TCS='col_sub',TBG='big_step',TCM='coin_mul',TBC='bagel_cost',TVA='var_add',TVS='var_sub',TRA='tri_add',TRS='tri_sub',TH='hundreds',TPG='polygon',TMC='mult_chain',TMK='mult_champ',TPP='perimeter',TCP='compare',TWP='word_prob',TTS='triple_sum',THF='half',TPL='plates',TIC='ice_cream',TMU='mult_unknown',TWC='word_chain',TSQ='story_quiz',TCZ='cloze',TTF='true_false',TWM='word_match',TSO='sent_order',TRH='rhyme',TLG='logic',TBE='bal_eq',TSB='bal_scale',TDL='deal',TPK='pack',TFR='fair',TCN='can_share',TPW='part_whole',TRG='num_range',TST='sort_table',TTB='times_table',TNF='near_fact';
 const gameLen=()=>problems.length;
 /* the GIVEN first number of a sum chain g + __ + __ = r (TRA, 2026-11-02: the game
    fills one addend, the child chooses the other two): g stays 2..9 and leaves the
@@ -66,6 +66,8 @@ const EXERCISE_INDEX=[
   {file:'mult_unknown',modes:['mulu','mulc']},   // כֶּפֶל בְּנֶעְלָם — 3 × □ = 9, find the hidden factor; the SKIP-COUNTING number line (jumps of a) is shown from the START. Mixed into אַלּוּפָה. 'mulu' is an INTERNAL handle only.
   {file:'num_range', modes:['rng','mx','mulc','br','b20']},   // 🎯 אֵילוּ מִסְפָּרִים בֵּין 65 לְ-75? — tap every number strictly BETWEEN two bounds (10 apart), ✓ submits; a mistake opens a number line with the range as a gold band. One card in EVERY Queen game (on top: 18) and EVERY אַלּוּפָה game (inside the 15). 'rng' is an INTERNAL handle only.
   {file:'sort_table',modes:['tbl','mulc']},   // 🗂️ טַבְלַת מִיּוּן — drag 8 numbers into a 2×2 table: two rules across the top (סִפְרַת הָעֲשָׂרוֹת הִיא 6 / סִפְרַת הַיְחִידוֹת הִיא 6) × two down the side (קְטַנִּים / גְּדוֹלִים מִ-65), ✓ submits. The help is the CROSSING: pointing at a place lights its column rule + its row rule. One card in EVERY אַלּוּפָה and אַלּוּפָה 2 game (inside the 15). 'tbl' is an INTERNAL handle only.
+  {file:'times_table',modes:['mtab','mulc']},   // 🔲 לוּחַ עִם חוֹרִים — a 3×4 piece of the times table with four holes, six numbers to drag in, ✓ submits. Help: the crossing → the neighbour + one jump → the row's skip count. Takes turns with near_fact: ONE of the two in every אַלּוּפָה / אַלּוּפָה 2 game. 'mtab' is an INTERNAL handle only.
+  {file:'near_fact',modes:['nfct','mulc']},   // 🪜 עֻבְדָּה שֶׁעוֹזֶרֶת — 5×6=30, so 6×6=? One row more / one row less / double; a mistake opens the rows of dots. 'nfct' is an INTERNAL handle only.
 ];
 /* אַלּוּפָה 2 ('mulc2') — the HARDER twin of אַלּוּפָה: the same exercise types (so it
    loads exactly the files 'mulc' loads), each one a step up — every module's
@@ -74,7 +76,7 @@ const EXERCISE_INDEX=[
    אַלּוּפָה joins אַלּוּפָה 2 automatically. */
 EXERCISE_INDEX.forEach(e=>{if(e.modes.includes('mulc')&&!e.modes.includes('mulc2'))e.modes.push('mulc2');});
 /* exercise types that bring their own interactive UI (mount/cleanup) */
-const EXERCISE_OF_TYPE={[TDL]:'deal',[TPK]:'pack',[TFR]:'fair',[TCN]:'can_share',[TPW]:'part_whole',[TBE]:'balance',[TSB]:'balance',[TCA]:'column_add',[TCS]:'column_sub',[TCM]:'coin_mul',[TBC]:'bagel_cost',[TPG]:'polygon',[TMC]:'mult_chain',[TMK]:'mult_champ',[TPP]:'perimeter',[TCP]:'compare',[TWP]:'word_prob',[TTS]:'triple_sum',[THF]:'half',[TPL]:'plates',[TIC]:'ice_cream',[TMU]:'mult_unknown',[TWC]:'word_chain',[TSQ]:'story_quiz',[TCZ]:'cloze',[TTF]:'true_false',[TWM]:'word_match',[TSO]:'sent_order',[TRH]:'rhyme',[TLG]:'logic',[TRG]:'num_range',[TST]:'sort_table'};
+const EXERCISE_OF_TYPE={[TDL]:'deal',[TPK]:'pack',[TFR]:'fair',[TCN]:'can_share',[TPW]:'part_whole',[TBE]:'balance',[TSB]:'balance',[TCA]:'column_add',[TCS]:'column_sub',[TCM]:'coin_mul',[TBC]:'bagel_cost',[TPG]:'polygon',[TMC]:'mult_chain',[TMK]:'mult_champ',[TPP]:'perimeter',[TCP]:'compare',[TWP]:'word_prob',[TTS]:'triple_sum',[THF]:'half',[TPL]:'plates',[TIC]:'ice_cream',[TMU]:'mult_unknown',[TWC]:'word_chain',[TSQ]:'story_quiz',[TCZ]:'cloze',[TTF]:'true_false',[TWM]:'word_match',[TSO]:'sent_order',[TRH]:'rhyme',[TLG]:'logic',[TRG]:'num_range',[TST]:'sort_table',[TTB]:'times_table',[TNF]:'near_fact'};
 
 /* ── Difficulty configuration ───────────────────────────────────────────────
    The mode picker in the settings modal is RENDERED from this config

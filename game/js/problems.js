@@ -144,6 +144,20 @@ function _fitTypes(pool,n,key,minKeep,always){
   return pool.filter(p=>{if(!(p.t in keep))return false;cnt[p.t]=(cnt[p.t]||0)+1;return cnt[p.t]<=keep[p.t];});
 }
 
+// ── the two TIMES-TABLE cards of אַלּוּפָה take turns: one game 🔲 times_table, the
+// next 🪜 near_fact. The turn is kept per game across visits (localStorage), and
+// moves only when both files are loaded.
+let _ttTurn={};
+function _timesTableTurn(m){
+  const A=EX('times_table'),B=EX('near_fact');
+  if(!A||!B)return[...(A?A.make(m):[]),...(B?B.make(m):[])];
+  const key='timesTurn_'+m;let n=_ttTurn[m]||0;
+  try{n=+localStorage.getItem(key)||0;}catch(e){}
+  _ttTurn[m]=n?0:1;
+  try{localStorage.setItem(key,String(_ttTurn[m]));}catch(e){}
+  return(n?B:A).make(m);
+}
+
 // ── the READING program (Superman + אַלּוּפָה): ONE reading card per 4 exercises.
 // The kinds — story_quiz (סיפור ושאלה), cloze (השלם את המילה), true_false (נכון
 // או לא), word_match (התאם מילה לתמונה), sent_order (סדר את המשפט), rhyme (איזו
@@ -300,8 +314,9 @@ function makePool(m){
       ...(EX('can_share')?EX('can_share').make(m):[]),   // אפשר לחלק? — כן/לא, עם השארית
       ...(EX('mult_unknown')?EX('mult_unknown').make(m):[]), // כפל בנעלם — 3×□=9; ישר קפיצות-של-a גלוי מההתחלה
       ...(EX('num_range')?EX('num_range').make(m):[]),   // 🎯 אילו מספרים בין 65 ל-75? — מסמנים את כל המספרים שבטווח
-      ...(EX('sort_table')?EX('sort_table').make(m):[]), // 🗂️ טבלת מיון — גוררים 8 מספרים לטבלה של שני כללים × שני כללים (אלופה 2 בלבד: make('mulc') מחזיר [])
-    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,m,{},[TMK,TTS,TRG,TST]);   // 10 math slots: ×, __+__+__, the 🎯 range card and the 🗂️ sorting table every game, the other 18 types take turns in the remaining 6 (each within three games)
+      ...(EX('sort_table')?EX('sort_table').make(m):[]), // 🗂️ טבלת מיון — גוררים 8 מספרים לטבלה של שני כללים × שני כללים
+      ..._timesTableTurn(m),                             // 🔲 לוח עם חורים / 🪜 עובדה שעוזרת — אחד מהשניים בכל משחק, לסירוגין
+    ]),QUEEN_SUPER_COUNT-rd.length-lg.length,m,{},[TMK,TTS,TRG,TST,TTB,TNF]);   // 10 math slots: ×, __+__+__, the 🎯 range card, the 🗂️ sorting table and ONE times-table card (🔲/🪜) every game, the other 18 types take turns in the remaining 5 (each within four games)
     // the אַלּוּפָה game OPENS on its flagship multiplication card (TMK): keep a
     // mult_champ problem at slot 0 (the rest — perimeter / column-sub / compare /
     // word-problems — stay mixed through the deck).
@@ -340,6 +355,8 @@ function makePool(m){
   if(m==='bal')return EX('balance')?EX('balance').make('bal'):[];     // balance-scale equality only (internal handle)
   if(m==='mulu')return EX('mult_unknown')?EX('mult_unknown').make('mulu'):[]; // mult-with-unknown only (internal handle)
   if(m==='rng')return EX('num_range')?EX('num_range').make('rng'):[];   // range cards only (internal handle)
+  if(m==='mtab')return EX('times_table')?EX('times_table').make('mtab'):[];
+  if(m==='nfct')return EX('near_fact')?EX('near_fact').make('nfct'):[];
   if(m==='tbl')return EX('sort_table')?EX('sort_table').make('tbl'):[];   // sorting-table cards only (internal handle)
   // standard עד5/עד10/עד20: union of the basic types, TD every 4th slot,
   // then the coins type seeds 1-2 coin problems
@@ -604,4 +621,4 @@ function makeBridge20Pool(){
   return set;
 }
 
-function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='tbl'?15:mode==='mulc'?20:mode==='mulc2'?25:mode||5;}
+function modePts(){return mode==='mx'?20:mode==='br'?15:mode==='b20'?15:mode==='sup'?15:mode==='big'?10:mode==='poly'?15:mode==='mul'?15:mode==='perim'?15:mode==='cmp'?15:mode==='wp'?20:mode==='wc'?20:mode==='story'?15:mode==='clz'?15:mode==='tf'?15:mode==='wm'?15:mode==='so'?15:mode==='rhy'?15:mode==='lang'?15:mode==='logic'?15:mode==='trip'?15:mode==='hlf'?15:mode==='plt'?15:mode==='ice'?15:mode==='mulu'?15:mode==='bal'?15:mode==='deal'?15:mode==='pack'?15:mode==='fair'?15:mode==='cansh'?15:mode==='rng'?15:mode==='tbl'?15:mode==='mtab'?15:mode==='nfct'?15:mode==='mulc'?20:mode==='mulc2'?25:mode||5;}

@@ -1837,7 +1837,7 @@ class TestWordChain:
         page.wait_for_function(
             "typeof problems!=='undefined' && problems.length>0"
             " && typeof EXERCISES.types.word_chain==='object'", timeout=TIMEOUT)
-        assert page.evaluate("problems.some(p=>p.t===TWC)||makePool(mode).some(p=>p.t===TWC)||makePool(mode).some(p=>p.t===TWC)"), \
+        assert page.evaluate("problems.some(p=>p.t===TWC)||makePool(mode).some(p=>p.t===TWC)||makePool(mode).some(p=>p.t===TWC)||makePool(mode).some(p=>p.t===TWC)"), \
             "word_chain (TWC) must appear in the אַלּוּפָה pool"
 
 
@@ -1940,7 +1940,7 @@ class TestStoryQuiz:
             "mulc": ['mult_champ', 'perimeter', 'column_sub', 'column_add', 'compare',
                      'word_prob', 'word_chain', 'triple_sum', 'half', 'plates',
                      'coin_mul', 'bagel_cost', 'ice_cream', 'mult_unknown', 'balance',
-                     'deal', 'pack', 'fair', 'can_share', 'num_range', 'sort_table'],
+                     'deal', 'pack', 'fair', 'can_share', 'num_range', 'sort_table', 'times_table', 'near_fact'],
         }
         for mode in ("sup", "mulc"):
             enter_mode(page, mode)
@@ -1958,11 +1958,11 @@ class TestStoryQuiz:
                     const at=d.map((p,i)=>R.includes(p.t)?i:-1).filter(i=>i>=0);
                     const kinds=new Set(d.filter(p=>R.includes(p.t)).map(p=>p.t));
                     kinds.forEach(k=>everKind.add(k));
-                    // a type must show up within THREE consecutive games: אַלּוּפָה has more
-                    // types than math slots (18 rotating types, 6 slots — ×, __+__+__, the 🎯 range card and the 🗂️ sorting table are in every game), so they take turns (_fitTypes)
-                    const d2=makePool(mode), d3=makePool(mode);
-                    d2.concat(d3).filter(p=>R.includes(p.t)).forEach(p=>everKind.add(p.t));   // d2/d3 also advance the kind rotation
-                    const nonReading=new Set(d.concat(d2,d3).filter(p=>!R.includes(p.t)).map(p=>p.t));
+                    // a type must show up within FOUR consecutive games: אַלּוּפָה has more
+                    // types than math slots (18 rotating types, 5 slots — ×, __+__+__, the 🎯 range card, the 🗂️ sorting table and one times-table card are in every game), so they take turns (_fitTypes)
+                    const d2=makePool(mode), d3=makePool(mode), d4=makePool(mode);
+                    d2.concat(d3,d4).filter(p=>R.includes(p.t)).forEach(p=>everKind.add(p.t));   // d2/d3 also advance the kind rotation
+                    const nonReading=new Set(d.concat(d2,d3,d4).filter(p=>!R.includes(p.t)).map(p=>p.t));
                     const missing=expected.filter(t=>!nonReading.has(t));
                     if(d.length!==15) bad={reason:'len',len:d.length};   // 15-card deck: 3 reading + 2 logic inside
                     else if(JSON.stringify(at)!=='[3,7,11]') bad={reason:'slots',at};

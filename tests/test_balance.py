@@ -271,7 +271,7 @@ class TestBalanceAppearsInRealGames:
     def test_champion_scale_card_appears_within_a_few_games(self, page):
         enter_mode(page, 'mulc')
         page.wait_for_function("typeof EXERCISES.types.balance==='object'", timeout=TIMEOUT)
-        for game in range(6):                                # 18 types rotate through 6 slots: every type within 3 games
+        for game in range(6):                                # 18 types rotate through 5 slots: every type within 4 games
             _new_game(page, 'mulc')
             i = page.evaluate("problems.findIndex(p=>p.t===TSB)")
             if i >= 0:
